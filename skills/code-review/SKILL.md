@@ -91,11 +91,21 @@ If an axis could not run (no spec, all cold paths), it still writes its file say
 
 **If an axis drives a browser**, cap those at 3 at once and queue the rest; they share the one running dev server and each closes its own browser session. Note high machine load (`uptime` above the core count) next to any timing-sensitive finding — a loaded machine manufactures flakes that look like real regressions.
 
+### Premise, Scope & Test Economy
+
+This is the **opening question** of the Spec and Architecture axes, before line-by-line diff linting: is this change needed at all, is it in the right layer, and what existing code or test can absorb it? Both briefs must carry it:
+
+- Challenge whether new abstractions, options, or spec files should exist at all, or be folded into an existing home or an existing scenario test.
+- Prefer extending existing scenario tests (and adding visual assertions there) over adding duplicate spec files.
+- Require visual baselines on SDK or visible-UI changes.
+- Flag unproved RED tests (never seen failing without the fix) and mocked SDK returns.
+- Reject flake papering: raising timeouts, budgets, or retries instead of fixing the root cause.
+
 ### Spec
 
 Brief includes the diff command, the untracked-file list, commit list, and the spec text or path.
 
-> Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each. Under 400 words.
+> Open with **Premise, Scope & Test Economy**: is this needed, and what existing code or test can absorb it? Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep), including new abstractions, options, or spec files that should fold into an existing home or existing scenario test; (c) requirements that look implemented but where the implementation looks wrong; (d) unproved RED tests or mocked SDK returns; (e) flake papering via timeout/budget raises. SDK/UI changes with no visual baseline are a finding. Quote the spec line for each. Under 400 words.
 
 No spec → skip this axis and say so. Do not manufacture requirements.
 
@@ -136,7 +146,9 @@ Never write `cd <probe> && git clean`.
 
 ### Architecture
 
-Brief: "Run the `design-review` skill (`~/.agents/skills/design-review/SKILL.md`) in diff mode, architecture lens, against `<fixed-point>`. You are the reviewer; do not spawn another. Read its Questions and Verify sections first. Lead your report with **`API: NONE`** or a prominent **`API CHANGES`** table auditing every public surface against both `<fixed-point>` and the latest release tag — in App Framework, check all 8 surfaces: `src/public/*` exports, plugin `zod` config keys/defaults, `services.get(...)` methods, `defineExtensionPoint`, layout/block slots, URL routes & query params, `data-mi-element` CSS hooks, and `docs/features/*.md`. Flag any unapproved Tier A API change (breaking, default, route/query-param, or new plugin/service/extension-point/slot contract) as **Critical:** (blocks merge)." It asks whether each new unit, test included, belongs in an existing home — a loop to fold into, a better layer, an existing test to extend — and whether the change follows the repo's documented standards. Read-only in the reviewed checkout except its own report file; mutate only in the [probe worktree](#probe-worktree).
+Brief: "Run the `design-review` skill (`~/.agents/skills/design-review/SKILL.md`) in diff mode, architecture lens, against `<fixed-point>`. You are the reviewer; do not spawn another. Read its Questions and Verify sections first. Open with **Premise, Scope & Test Economy**: is each unit needed, what existing code or test can absorb it, and what can be deleted? Challenge new abstractions, options, and spec files that should fold into an existing home or scenario test; require visual baselines on SDK/UI changes; flag unproved RED tests, mocked SDK returns, and flake papering via timeout/budget raises. Lead your report with **`API: NONE`** or a prominent **`API CHANGES`** table auditing every public surface against both `<fixed-point>` and the latest release tag — in App Framework, check all 8 surfaces: `src/public/*` exports, plugin `zod` config keys/defaults, `services.get(...)` methods, `defineExtensionPoint`, layout/block slots, URL routes & query params, `data-mi-element` CSS hooks, and `docs/features/*.md`. Flag any unapproved Tier A API change (breaking, default, route/query-param, or new plugin/service/extension-point/slot contract) as **Critical:** (blocks merge)." It asks whether each new unit, test included, belongs in an existing home — a loop to fold into, a better layer, an existing test to extend — and whether the change follows the repo's documented standards. Read-only in the reviewed checkout except its own report file; mutate only in the [probe worktree](#probe-worktree).
+
+**Oracle & diff hygiene** (same brief): verify every parity, API, or runtime claim against the oracle's source (`file:line`, e.g. Apollo or the SDK checkout) or a live run — never trust a generated summary or PR description. Run `git diff --name-status` and flag out-of-scope edits, stale or redundant PNGs, incidental lockfile churn, and silent default or behaviour changes.
 
 ### Local optimization
 

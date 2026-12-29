@@ -60,16 +60,27 @@ Ask every question of every unit. Each answer is a search, not an opinion: run `
 
 ### Architecture — Code
 
+- **Premise & removal**: why is this needed, what existing code or test can absorb it, and what can be deleted? A unit that cannot answer all three is a finding before any placement question.
 - **Home**: does a module already own this concern? Find where the same data type is created, mutated, or validated. A new file beside an existing owner is a finding.
 - **State lifetime**: does any new mutable store, singleton, or cache live at module scope (including a module-level `WeakMap` or venue/locale-keyed map) when the app/instance already has a service lifecycle (`mapService`, `localeService`, plugin service)? Module-level state leaks across instances and forces keying workarounds; attach per-instance state and caches to the owning service so they live and die with the instance.
 - **Fold**: does an existing loop, pass, or state compute function already walk the same data at the same time? Two passes over one collection, or a derived value computed outside the function that computes its siblings, should **fold** into one. Same lifetime and same trigger are the test; the same data alone is not enough.
-- **Layer & coupling**: is the change made at the layer that owns the invariant, with one-way dependencies? Fixing a value downstream in each consumer when the producer could emit it correctly is the wrong layer; feature logic inside a shared core module is the wrong layer the other way. Two plugins importing or consuming each other, or using an extension point merely to expose a callback when inverted ownership or a service fits, is a finding.
+- **Layer & coupling**: is the change made at the layer that owns the invariant, with one-way dependencies? Fixing a value downstream in each consumer when the producer could emit it correctly is the wrong layer; feature logic inside a shared core module is the wrong layer the other way. Two plugins importing or consuming each other, or using an extension point merely to expose a callback when inverted ownership or a service fits, is a finding. Shared cross-plugin helpers lift to `lib/`, and zero magic cross-plugin URL strings: URLs encode **domain**, never layout chrome (`/discovery/<tab>`, `/info`, never `/home/*`).
 - **Pattern & primitives**: how do the two or three nearest siblings solve the same problem? Cite them. A documented repo rule wins; otherwise the majority of siblings is the standard. A deviation needs a stated reason. Flag crude workarounds ported verbatim from a reference app or upstream package when a standard platform primitive (`Intl`, CSS `:has()` / `data-*` attributes) or an existing repo helper/icon primitive already does the job cleanly.
 - **SDK / dependency contract**: whenever a plan or diff adds or modifies calls into an upstream SDK or core library, inspect that dependency's **source repo** (never compiled `node_modules/` or `dist/` builds, and never trust surrounding consumer code on faith) to verify it uses the canonical lifecycle primitives. Flag global wipes (`*All`), destroy-and-recreate on update when an in-place update/move API exists, `@internal` field reliance, unverified reset/stale-handle semantics, or consumer-side workarounds lacking a cited upstream `file:line` reason. Also flag SDK integration changes verified solely by hand-rolled mocks instead of the real SDK or live DOM.
-- **Config minimalism**: for every new config option, flag, or public knob, check whether the right behaviour can be inferred from existing venue/map/runtime data with zero config. If an option is still needed, check its name reads clearly and matches sibling conventions, and check whether default-on opt-out or opt-in fits the blast radius.
+- **Config minimalism**: for every new config option, flag, or public knob, check whether the right behaviour can be inferred from existing venue/map/runtime data with zero config. If an option is still needed, check its name reads clearly and matches sibling conventions, and check whether default-on opt-out or opt-in fits the blast radius. Collapse or rename an unreleased option before merge rather than carrying a bad name as backwards-compat debt.
+- **Oracle**: verify every parity, API, or runtime claim against the actual oracle source (`file:line`, e.g. Apollo or the SDK checkout) or a live run — never a generated summary or an assumption. A parity claim with no verified oracle is unproven and a finding.
 - **Cold-path readability**: flag deeply nested inline factory/resolver closures in setup or `init()` paths when extracting a small named helper and passing resolved dependencies keeps the flow flat, and flag dead or misleading helper names.
 - **Existing way in**: before judging the units, ask how this repo already lets someone do this kind of thing (a documented extension point, hook, slot, or config). Search the docs and ADRs as well as the code, list every way it offers, and quote the rule for each. Giving an existing name, setting, or default a new meaning in shared code counts as a second way when an extension point could keep the change in the one app that needs it. When one exists and the change adds a second way, that is a Required finding, even if the plan, the ticket, or an earlier ruling chose the second way. An existing way that covers only some of the cases is the one to extend: compare the cost of extending it with the cost of the new one, and never drop it only because it is incomplete today.
 - **Cheaper**: is there a faster path? An existing index, cache, or lookup; moving work from per-frame to load time; deleting the work outright. Name the path it runs on. Deep hot-path analysis is the Local optimization lens below.
+
+### Architecture — Structural taste (blocking, plan and diff)
+
+These four are blocking in plan and diff mode alike: a hit is a finding even when the code works.
+
+1. **One sync path, pure guard**: one unified `sync()` closure plus one pure `getUsable*(): T | null` guard. Duplicated boot + subscribe guards, or a boolean-returning side-effect method that signals "skipped", is a finding.
+2. **Closed store mutations**: a closed `Command` union, one pure `reduce(state, cmd)`, and narrow domain verbs, with the store exported read-only (`Omit<Store<T>, 'setState'>`). Wide-open `store.setState`, generic `set*(partial)` backdoors, and scattered `setState` closures are findings.
+3. **Per-instance factories**: `create*Store()` factories owned by `init()` and torn down on `destroy()` (or owned by an app service such as `mapService`/`localeService`). New module-level mutable stores, singletons, or `WeakMap`/`Map`/`Set` caches needing a manual `reload()` reset hack are findings; a thin read-only compat facade is the only allowed exception.
+4. **Derive, don't mirror**: compute from the DOM, URL, or SDK source of truth on demand instead of maintaining a synced shadow copy in state.
 
 ### Architecture — Standards
 
@@ -135,7 +146,7 @@ Local optimization:
 Hot paths
   onFrame -> updateEntities   per-entity
 Findings
-  Memory  render/batch.ts:88  +1 array per entity per frame  estimated  AGENTS.md > Memory
+  Memory  render/batch.ts:88  +1 array per entity per frame  estimated  CLAUDE.md > Programming Style > Memory and CPU
 <one line: N findings, worst — or "all changed paths are cold — skipped">
 ```
 
