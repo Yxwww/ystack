@@ -84,7 +84,7 @@ map silently in parallel during Step 1:
      `fog of war` in `## Seam Map` only) so fog of war stays explicit without cluttering
      the table.
 3. **Write the initial file** and mention `(freshly seeded from recent PRs)` once in
-   the brief's `**Model:**` line so the reviewer can correct any row.
+   the brief's `**Map:**` line so the reviewer can correct any row.
 
 ## Drift detection (for known areas)
 

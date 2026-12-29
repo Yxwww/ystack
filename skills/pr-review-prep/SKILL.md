@@ -4,7 +4,7 @@ description: >-
   Interactive human PR review prep anchored to the reviewer's per-repo
   architecture mental model. Use when the user wants to review a PR ("review
   #X", "next one in the chain"), onboard into unfamiliar code touched by a PR,
-  or inspect/update their architecture model ("show my architecture model",
+  or inspect/update their architecture map ("show my architecture map",
   "explain an area", "mark an area known"). Not for diff-only automated review
   (use code-review) or live browser dogfooding/proof reports (use pr-dogfood).
 compatibility: >-
@@ -25,7 +25,7 @@ persistent LAN preview for the PR's demo/app, renders a visual system overview
 and UI evidence, audits design traps and repo invariants, and delivers a scannable
 Reviewer Brief with a guided reading order.
 
-If the user asks to inspect or edit their model without a PR (`show my architecture model`,
+If the user asks to inspect or edit their map without a PR (`show my architecture map`,
 `mark <area> ...`, `explain <area>`), read [`references/mental-model.md`](references/mental-model.md)
 and jump straight to [On-demand follow-ups](#6-on-demand-follow-ups).
 
@@ -49,7 +49,7 @@ Run these together before writing anything:
    - If no worktree exists, note it in one line and offer to check it out (ask before
      creating a worktree).
 3. **Load the Architecture Mental Model:** read [`references/mental-model.md`](references/mental-model.md)
-   and load the repo's mental-model file (cold-start seeding it in the same turn if absent).
+   and load the repo's map file (cold-start seeding it in the same turn if absent).
    Classify every subsystem the PR touches:
    - **Known (`solid` / `familiar`)** — run the drift check against `last_sha`. If
      structural commits landed since the last visit, mark it **`drifted`** and prepare
@@ -184,7 +184,7 @@ mention as a clickable Markdown link with its full URL.
 **[repo#<num>](<url>)** — `<title>` (`<headRefName>` → `<baseRefName>`, `<head7>`, <Draft|Ready>)
 **Rex:** <added window / created session> `<label>` in `<worktree-path>` (<clean|dirty>)
 **Preview:** `http://localhost:<port>/<path-or-query>` · LAN `http://<lan-ip>:<port>/<path-or-query>` (`<target-demo>`, verified live in Rex tab `<tab>`) *(omit if non-UI or no checkout)*
-**Model:** Known: `<areas or none>` · Fog of war: `<areas or none>` · Drifted: `<areas or none>` · **API:** `<None | +N added / ~N updated / -N removed>` *(omit Drifted if none; note if freshly seeded)*
+**Map:** Known: `<areas or none>` · Fog of war: `<areas or none>` · Drifted: `<areas or none>` · **API:** `<None | +N added / ~N updated / -N removed>` *(omit Drifted if none; note if freshly seeded)*
 
 <::orca-visual{file="..." title="..."} when in Orca, or compact ASCII system diagram in terminal>
 
@@ -245,7 +245,7 @@ Follow [`references/mental-model.md`](references/mental-model.md) for update rul
 - **`explain <area>` / "zoom into <area>":** give a focused architectural primer on a
   fog-of-war subsystem (responsibility, lifecycle, key files, invariants, gotchas,
   and a visual diagram bridged from known anchors), then offer to mark it `familiar`.
-- **`map` / "show my architecture model":** render a visual coverage overview of the
+- **`map` / "show my architecture map":** render a visual coverage overview of the
   repo's tracked subsystems (`solid`, `familiar`, `drifted`, `glanced`, `fog of war`),
   recorded invariants, and open questions.
 - **`mark <area> <solid|familiar|glanced|fuzzy>` / `update map`:** adjust familiarity
