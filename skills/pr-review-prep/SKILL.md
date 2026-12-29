@@ -1,16 +1,16 @@
 ---
 name: pr-review-prep
 description: >-
-  Prepares an architecture-anchored interactive PR review: tracks the user's
-  per-repo mental model (known areas vs fog of war), airdrops a Rex shell into
-  the checkout without stealing focus, starts and verifies a persistent LAN
-  preview configured for the PR's target venue/demo, renders a visual system
-  overview and UI evidence, audits design traps and repo invariants, and
-  delivers a scannable Reviewer Brief with a guided reading order. Use when
-  the user wants to review a PR ("review #X", "let's review this PR", "go to
-  that workspace and review", "next one in the chain"), onboard into unfamiliar
-  code touched by a PR, or inspect/update their architecture map ("show my
-  architecture map", "explain <area>", "mark <area> known").
+  Interactive human PR review prep anchored to the reviewer's per-repo
+  architecture mental model. Use when the user wants to review a PR ("review
+  #X", "next one in the chain"), onboard into unfamiliar code touched by a PR,
+  or inspect/update their architecture map ("show my architecture map",
+  "explain an area", "mark an area known"). Not for autonomous diff review
+  (use code-review).
+compatibility: >-
+  Requires `gh` for PR metadata. Optional: `rex` for airdropped shells and
+  preview tabs, `agent-browser` for the live smoke load, and Orca inline visuals
+  when `$ORCA_CHAT_SCRATCH_DIR` is set; plain terminals get an ASCII map.
 ---
 
 # PR Review Prep
@@ -19,6 +19,11 @@ Turn the first 3–4 setup turns of an interactive PR review into one turn, anch
 to the reviewer's own architecture mental model. For areas the reviewer knows well,
 give the **delta**; for **fog of war** areas, bridge from the nearest known **anchor**
 with a visual system map before diving into the diff.
+
+The body below airdrops a Rex shell into the checkout, starts and verifies a
+persistent LAN preview for the PR's venue/demo, renders a visual system overview
+and UI evidence, audits design traps and repo invariants, and delivers a scannable
+Reviewer Brief with a guided reading order.
 
 If the user asks to inspect or edit their map without a PR (`show my architecture map`,
 `mark <area> ...`, `explain <area>`), read [`references/mental-model.md`](references/mental-model.md)
@@ -35,10 +40,11 @@ Run these together before writing anything:
    - **Stacked PR gate:** if `baseRefName` is not the repo's default branch (`main`/`master`), walk open base PRs (`gh pr list -R <owner/repo> --head <baseRefName> --state open --json number,title,url,baseRefName,isDraft,mergeable`) to the bottom-most open base PR. Unless the user explicitly asked to skip the base or invoked `next`, **flag the stack in one line and review the bottom-most open base PR instead** (airdrop Rex, visual overview, and brief for that base PR, noting the originally requested PR can follow via `next`).
 2. **Locate the checkout & airdrop Rex:** check `git worktree list` in the repo (and
    any local workspace folders for that repo) for `headRefName`.
-   - If a worktree exists on that branch and `~/.agents/skills/rex-airdrop/airdrop.sh`
-     is installed, **immediately airdrop a Rex window** there without stealing focus:
+   - If a worktree exists on that branch, **immediately airdrop a Rex window** there
+     without stealing focus — use the `rex-airdrop` skill's `airdrop.sh` if installed,
+     otherwise `rex window new -s <session-id> -c <worktree-path> --focus=false`:
      ```bash
-     ~/.agents/skills/rex-airdrop/airdrop.sh <worktree-path> "PR #<num> <short-topic>"
+     airdrop.sh <worktree-path> "PR #<num> <short-topic>"
      ```
    - If no worktree exists, note it in one line and offer to check it out (ask before
      creating a worktree).
@@ -106,8 +112,10 @@ Check all eight before writing the brief so red flags surface on turn 1:
    latest published release tag** (`git tag --sort=-creatordate | head -n 1`). The
    repo's `AGENTS.md` or repo dev skill defines which public surfaces to audit
    (exports, config keys/defaults, service methods, extension points, slots, URL
-   routes & query params, CSS/DOM hooks, and consumer doc contracts) and what counts
-   as a **Tier A** change. Flag options inferable from runtime/domain data with zero
+   routes & query params, CSS/DOM hooks, and consumer doc contracts). **Tier A** /
+   **Tier B** are defined in [`../code-review/SKILL.md`](../code-review/SKILL.md)
+   (`Public API changes`); if the repo defines its own tier labels, follow the repo.
+   Flag options inferable from runtime/domain data with zero
    config, overlapping/duplicate option names, silent default changes affecting
    existing consumers, unapproved **Tier A** API changes, and any API change that
    isn't clearly warranted.

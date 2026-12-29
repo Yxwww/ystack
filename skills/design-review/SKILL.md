@@ -1,6 +1,6 @@
 ---
 name: design-review
-description: "Design review of a plan or a diff, through two lenses. Architecture: for every new function, loop, state, option, or test, find its existing home — the loop or state compute to fold it into, the right layer, the repo's pattern, the existing test to extend — and check the change against the repo's documented standards. Local optimization: triage hot vs cold, then name the cheaper path for each finding on the paths that actually run often. Plan mode rewrites the plan; diff mode writes a report. Use before ExitPlanMode, when reviewing a plan, from code-review, or when asked \"where should this go\", \"can this be combined\", or \"is this fast enough\"."
+description: "Design review of a plan or a diff through two lenses: Architecture (placement and the repo's documented standards) and Local optimization (hot/cold triage and the cheaper path). Plan mode rewrites the plan; diff mode writes a report. Use before finalizing a plan, when asked \"where should this go\", \"can this be combined\", or \"is this fast enough\", or when called by code-review. Not for full multi-axis PR review (use code-review)."
 ---
 
 New code is locally safe to add and globally expensive to keep. This skill pushes every new piece of a plan or diff toward an existing **home**: the module that owns the concern, the loop that already walks the data, the test that already builds the fixture. A new home is fine when it is justified; an unexamined one is the finding. It then checks that the change and its home obey the repo's documented standards and its cost model.
@@ -21,7 +21,7 @@ When the caller names one lens (e.g. `code-review`'s Architecture or Local optim
 
 - Plan mode: the plan text, verbatim. If it lives only in conversation, write it to `.scratch/<branch>/plan.md`, where `<branch>` is `git branch --show-current` and `/` in branch names becomes folders; on a detached HEAD, use `.scratch/detached-<short-sha>/plan.md` from `git rev-parse --short HEAD`, so the reviewer can read it.
 - Diff mode: take the ref from the user or the calling skill; if none was named, ask. Then `git diff --merge-base <ref>` (committed + uncommitted) and `git ls-files --others --exclude-standard --full-name -- ':(top)' ':(top,exclude).scratch' ':(top,exclude)pr-review'` (untracked, excluding the `.scratch` plan and `pr-review` records; `git diff` skips them).
-- Standards source: every file in the repo that documents how code should be written. `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, and any style doc must all be on the list if present.
+- Standards source: every file in the repo that documents how code should be written. `CODING_STANDARDS.md`, `CODING_STYLE.md`, `STYLE.md`, `PERFORMANCE.md`, `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, and any style doc must all be on the list if present.
 
 Empty plan, or an empty diff with no untracked files → stop and say so.
 
@@ -39,15 +39,15 @@ Done when every plan step or diff hunk maps to at least one unit, or is marked "
 
 ## 3. Dispatch a fresh reviewer
 
-Spawn one `general-purpose` subagent per lens with a **fresh** context. Never a fork: the author's reasoning is exactly the anchor this review exists to escape. If you already are a subagent (e.g. `code-review`'s Architecture or Local optimization axis), run steps 4–5 yourself for the lens you were given.
+Spawn one reviewer per lens with a **fresh** context (a subagent where your harness has subagents). Never a fork: the author's reasoning is exactly the anchor this review exists to escape. If you already are a subagent (e.g. `code-review`'s Architecture or Local optimization axis), run steps 4–5 yourself for the lens you were given.
 
 The brief carries:
 
 - the plan file path or the diff command
 - the inventory from step 2
 - Architecture: the repo's standards files by path, and [the smell baseline](#the-smell-baseline) pasted in full
-- Local optimization: `~/.agents/skills/design-review/references/perf-systems.md`; the reviewer performs the hot/cold triage itself
-- an instruction to read the **Questions** and **Verify** sections of this file: `~/.agents/skills/design-review/SKILL.md`
+- Local optimization: `references/perf-systems.md` (relative to this skill); the reviewer performs the hot/cold triage itself
+- an instruction to read the **Questions** and **Verify** sections of `SKILL.md` (relative to this skill)
 - search rules: `rg` scoped to source directories, `rg -l` before reading, bounded `--max-count`
 
 Ask for the report shape in [Report](#report) for that lens, under 500 words.
@@ -75,10 +75,10 @@ Ask every question of every unit. Each answer is a search, not an opinion: run `
 
 ### Architecture — Structural taste (blocking, plan and diff)
 
-These four are blocking in plan and diff mode alike: a hit is a finding even when the code works.
+These four are blocking in plan and diff mode alike: a hit is a finding even when the code works. Names below are TypeScript examples; apply the same principle in any language.
 
 1. **One sync path, pure guard**: one unified `sync()` closure plus one pure `getUsable*(): T | null` guard. Duplicated boot + subscribe guards, or a boolean-returning side-effect method that signals "skipped", is a finding.
-2. **Closed store mutations**: a closed `Command` union, one pure `reduce(state, cmd)`, and narrow domain verbs, with the store exported read-only (`Omit<Store<T>, 'setState'>`). Wide-open `store.setState`, generic `set*(partial)` backdoors, and scattered `setState` closures are findings.
+2. **Closed store mutations**: a closed `Command` union, one pure `reduce(state, cmd)`, and narrow domain verbs, with the store exported read-only (e.g. `Omit<Store<T>, 'setState'>`) so no caller mutates it directly. Wide-open `store.setState`, generic `set*(partial)` backdoors, and scattered `setState` closures are findings.
 3. **Per-instance factories**: `create*Store()` factories owned by `init()` and torn down on `destroy()` (or by an app or instance service). New module-level mutable stores, singletons, or `WeakMap`/`Map`/`Set` caches needing a manual `reload()` reset hack are findings; a thin read-only compat facade is the only allowed exception.
 4. **Derive, don't mirror**: compute from the DOM, URL, or other source of truth on demand instead of maintaining a synced shadow copy in state.
 
@@ -115,7 +115,7 @@ Zero findings is a valid result.
 
 ## 6. Act on the report
 
-- **Plan mode**: rewrite the affected plan steps in place so they target the cited homes, follow the cited standards, and take the cheaper path where the work is hot. Append a short `## Architecture` section: one line per moved unit (what, where, why), one line per unit that stays new with its justification, and the standards applied. Append a short `## Local optimization` section: one line per hot-path change, or `all planned work is cold`. Then continue (e.g. `ExitPlanMode`).
+- **Plan mode**: rewrite the affected plan steps in place so they target the cited homes, follow the cited standards, and take the cheaper path where the work is hot. Append a short `## Architecture` section: one line per moved unit (what, where, why), one line per unit that stays new with its justification, and the standards applied. Append a short `## Local optimization` section: one line per hot-path change, or `all planned work is cold`. Then continue with the plan.
 - **Diff mode**: return the reports unchanged. Labels follow `code-review`: unprefixed = required, **Consider:** = worth weighing, **FYI** = context.
 
 ## Report
