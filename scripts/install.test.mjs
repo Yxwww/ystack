@@ -20,10 +20,10 @@ test("parseManifest reads the real STACK.md", () => {
     "pre-commit",
     "pre-push",
     "pr-catchup",
-    "ship",
+    "pr-review-prep",
     "simplify",
     "code-review",
-    "placement-review",
+    "design-review",
     "pr-dogfood",
     "flaky-ci",
   ]);
@@ -113,13 +113,13 @@ test("link creates one symlink per dotfiles skill, idempotently", () => {
     const linked = readdirSync(s.skills).sort();
     assert.deepEqual(linked, [
       "code-review",
+      "design-review",
       "flaky-ci",
-      "placement-review",
       "pr-catchup",
       "pr-dogfood",
+      "pr-review-prep",
       "pre-commit",
       "pre-push",
-      "ship",
       "simplify",
     ]);
     // Second run must not fail on existing links.
@@ -237,7 +237,7 @@ test("check reports state without mutating anything", () => {
     s.seedOwned();
     const out = s.run("check");
     assert.match(out, /targets: agents, claude, pi/);
-    assert.match(out, /ok\s+ship \[claude\]/);
+    assert.match(out, /ok\s+simplify \[claude\]/);
   } finally {
     s.done();
   }
@@ -284,13 +284,13 @@ test("link fans out to every agent config home", () => {
     s.run("link");
     const expected = [
       "code-review",
+      "design-review",
       "flaky-ci",
-      "placement-review",
       "pr-catchup",
       "pr-dogfood",
+      "pr-review-prep",
       "pre-commit",
       "pre-push",
-      "ship",
       "simplify",
     ];
     for (const [id, dir] of Object.entries(s.skills)) {
@@ -298,8 +298,8 @@ test("link fans out to every agent config home", () => {
     }
     // Each link resolves back to this repo's own skills/ dir.
     for (const id of Object.keys(s.skills)) {
-      const link = join(s.skills[id], "ship");
-      assert.equal(resolve(dirname(link), readlinkSync(link)), join(import.meta.dirname, "..", "skills", "ship"));
+      const link = join(s.skills[id], "simplify");
+      assert.equal(resolve(dirname(link), readlinkSync(link)), join(import.meta.dirname, "..", "skills", "simplify"));
     }
     s.seedOwned();
     assert.doesNotThrow(() => s.run("doctor"));
@@ -317,7 +317,7 @@ test("link skips an absent agent, doctor reports it", () => {
     assert.ok(!existsSync(s.skills.claude), "precondition: claude not installed");
     s.run("link");
     assert.ok(!existsSync(s.skills.claude), "link must not create a home for an absent agent");
-    assert.ok(existsSync(join(s.skills.pi, "ship")));
+    assert.ok(existsSync(join(s.skills.pi, "simplify")));
 
     s.seedOwned();
     const out = s.run("doctor");
@@ -331,16 +331,16 @@ test("link skips an absent agent, doctor reports it", () => {
 test("a real directory in one target does not block the others", () => {
   const s = multiSandbox();
   try {
-    mkdirSync(join(s.skills.claude, "ship"));
-    writeFileSync(join(s.skills.claude, "ship", "SKILL.md"), "stale copy");
+    mkdirSync(join(s.skills.claude, "simplify"));
+    writeFileSync(join(s.skills.claude, "simplify", "SKILL.md"), "stale copy");
     s.run("link");
     // The stale copy is preserved...
-    assert.equal(readFileSync(join(s.skills.claude, "ship", "SKILL.md"), "utf-8"), "stale copy");
+    assert.equal(readFileSync(join(s.skills.claude, "simplify", "SKILL.md"), "utf-8"), "stale copy");
     // ...and doctor calls it out by agent id, not just by name.
     s.seedOwned();
     assert.throws(
       () => s.run("doctor"),
-      (e) => /ship \[claude\]: real directory shadows ystack/.test(String(e.stderr)),
+      (e) => /simplify \[claude\]: real directory shadows ystack/.test(String(e.stderr)),
     );
   } finally {
     s.done();

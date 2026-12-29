@@ -48,7 +48,9 @@ Cheap, and sometimes it works. Timebox it hard.
   green run proves nothing. Run the *shard*/suite, not just the one test, if the log hints
   at ordering.
 - **Vary the axis you suspect**: with/without `--parallel`, with low `--maxWorkers`, under
-  CPU load, with a clean cache.
+  CPU load (for browser idle-callback races, CDP `Emulation.setCPUThrottlingRate`), with a
+  clean cache, or by delaying *only* an external CDN/tile host (`context.route('https://cdn…/**')`
+  — never throttle `localhost`, which breaks dev-server module graphs).
 
 **Budget: 2–3 distinct attempts, each with a stated hypothesis.** Distinct means the
 hypothesis changed the command. Re-running the same green command is not an attempt.
@@ -146,6 +148,7 @@ Then, and only then, apply the fix.
 | Environment drift | works on one runner class, not another | the environment dump above, diffed against a known-good run |
 | Network / external | intermittent timeouts, not reproducible offline | mock/real boundary; log the request, retry count, and actual latency |
 | Wall-clock budget | close to a timeout, varies with machine | elapsed ms vs. the configured limit; is the test flaky or genuinely slow? |
+| Visual / async render | bimodal or multi-modal `%` diff across runs/retries (not continuous AA jitter); green runs hide attempt-1 fails when retries overwrite `<name>-actual.png` | histogram per-attempt diff `%` across CI logs (including retries in green runs); preserve prior-attempt diff triplets via copy-aside rotation; inspect the diff mask between failing & passing CI frames (whole missing elements like basemap tiles or outline strokes = readiness race, not tolerance) |
 
 ## Allowed fixes vs. the forbidden ones
 

@@ -41,11 +41,11 @@ Authored here, under `skills/`. Restore = symlink into **every** agent config ho
 | `pre-commit` | before `git commit`; captures the *why*. Must use sentinel `/tmp/pi-pre-commit-active` — matches `git-workflow-gates.ts` |
 | `pre-push` | *post*-push PR body sync. Triggered by the extension's nudge, not a skill trigger |
 | `pr-catchup` | invoke-only `/pr-catchup` status brief for resuming a PR |
-| `ship` | simplify → review-fix rounds → commit → push. Runs under `/tmp/pi-ship-active`; that path **must** match the extension |
+| `pr-review-prep` | interactive architecture-anchored PR review prep: tracks per-repo mental model (known vs fog of war + drift), locates worktree & airdrops Rex shell, renders visual system map & UI evidence, audits design traps/invariants, and delivers a Reviewer Brief with reading order & `lan` trigger |
 | `simplify` | cleanup-only review: reuse, simplification, efficiency, altitude |
-| `code-review` | multi-axis review: Standards / Spec / Perf / Placement. Each axis writes its own report file under `<repo>/pr-review/<n>/axes/`; the coordinator writes the `README.md` index. The Perf axis delegates to its `references/perf-systems.md` for a five-axis systems pass (memory, layout, cpu, gpu, io). **Shadows** the `skills` CLI copy from `mattpocock/skills` |
-| `placement-review` | plan or diff: fold each new unit (loop, state, layer, test) into its existing home. Plan mode is nudged by the `ExitPlanMode` hook; review mode is `code-review`'s Placement axis |
-| `pr-dogfood` | a whole PR, end to end: learn it, run `code-review`, dogfood it live with screenshots, then write the record — house-format `.md` per subject plus a single-file `explainer.html` |
+| `code-review` | multi-axis review: Spec plus `design-review` in diff mode (Architecture: placement + repo standards; Local optimization: hot-path cost), plus an OpenSpec axis when the diff touches `openspec/` (`openspec validate --strict` + the repo's resolved schema and rules + scenario/task drift). Each axis writes its own report file under `<repo>/pr-review/<n>/axes/`; the coordinator writes the `README.md` index. **Shadows** the `skills` CLI copy from `mattpocock/skills` |
+| `design-review` | plan or diff, architecture + local optimization: fold each new unit (loop, state, layer, test) into its existing home, check documented standards, and name the cheaper hot path. Plan mode is nudged by the `ExitPlanMode` hook; both lenses are `code-review`'s Architecture and Local optimization axes. `references/perf-systems.md` holds the systems/perf pass |
+| `pr-dogfood` | a whole PR, end to end: learn it, run `code-review`, dogfood it live with screenshots, then write the record — house-format `.md` per subject plus a Markdown `explainer.md` |
 | `flaky-ci` | CI-vs-local flake diagnosis; bounded local repro, then instrument CI |
 ### Shadows
 

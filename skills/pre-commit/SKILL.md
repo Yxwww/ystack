@@ -58,12 +58,12 @@ Write a commit message where:
 - **First line**: concise summary of WHAT changed (imperative mood, <72 chars)
 - **Body** (when the why isn't obvious from the first line): 1-2 sentences capturing the WHY
 
-Use the sentinel to prevent the hook from re-triggering:
+The hook lets a commit through when the message has a why body, so use a heredoc with a blank line before the body:
 ```bash
-touch /tmp/pi-pre-commit-active && git commit -m "$(cat <<'EOF'
+git commit -m "$(cat <<'EOF'
 <first line>
 
 <why body>
 EOF
-)"; rm -f /tmp/pi-pre-commit-active
+)"
 ```

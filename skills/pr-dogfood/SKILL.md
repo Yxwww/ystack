@@ -1,6 +1,6 @@
 ---
 name: pr-dogfood
-description: "Understand a pull request, then prove it works: read the change until you can explain it, run the multi-axis review, dogfood it live in a browser with one agent per feature, and write the record — a per-feature dogfood report, the re-rated aggregate, and a single-file HTML explainer a human can read without opening the code. Each review run writes a timestamped directory under pr-review/<n>/runs/, so the review history accumulates instead of being overwritten. Use when the user says \"review this PR\", \"dogfood it\", \"check this PR works\", \"explain what this PR does\", or drops a PR URL/number. Also use when they want a nice HTML write-up of a branch or a diff, even if they never say the word review."
+description: "Understand a pull request, then prove it works: read the change until you can explain it, run the multi-axis review, dogfood it live in a browser with one agent per feature, and write the record — a per-feature dogfood report, the re-rated aggregate, and a Markdown explainer a human can read without opening the code. Each review run writes a timestamped directory under pr-review/<n>/runs/, so the review history accumulates instead of being overwritten. Use when the user says \"review this PR\", \"dogfood it\", \"check this PR works\", \"explain what this PR does\", or drops a PR URL/number. Also use when they want a clear Markdown write-up of a branch or a diff, even if they never say the word review."
 ---
 
 # pr-dogfood
@@ -13,8 +13,8 @@ dogfood, because the explainer is where the dogfood's surprises land.
 |---|---|---|
 | 1. Learn | What does this change actually do? | prose in chat, then `README.md` |
 | 2. Review | Is it right, and does it fit? | `axes/*.md` via the `code-review` skill |
-| 3. Dogfood | Does it work when I run it? | `dogfood/*.md` + `evidence/*.png` |
-| 4. Explain | Can someone else get it without reading the diff? | `explainer.html` |
+| 3. Dogfood | Does it work when I run it? | `dogfood/*.md` + `dogfood/<feature>/*.png` |
+| 4. Explain | Can someone else get it without reading the diff? | `explainer.md` |
 
 **Why all four.** A review alone tells you the code is sound but not that it renders;
 a dogfood alone finds bugs but not whether they were asked for; neither produces
@@ -28,6 +28,10 @@ Read the PR body, the linked ticket or ADR, and the tests. Read the **tests last
 and read the **docs first**: a PR body states intent, which is the one thing a diff
 cannot tell you, and a diff states what happened, which is the one thing a PR body
 gets wrong by accident.
+
+**If the caller supplies repo doc paths, read them first.** A repo's own `AGENTS.md`
+or `CLAUDE.md` may not autoload when the session's cwd is elsewhere, and those files
+carry the build and test commands the rest of this depends on.
 
 Then explain it out loud, in chat, before reviewing anything:
 
@@ -47,7 +51,9 @@ looking.
 
 Run the `code-review` skill. Do not reimplement it here — it owns the axes, the
 briefs, the mutation checks and the labelling, and a second copy of that process
-would drift from it.
+would drift from it. Forward the caller's probe dir and base SHA explicitly — it
+cannot see this conversation, and without a probe dir an axis mutates the reviewed
+checkout, while without a base SHA it may diff against the wrong ref.
 
 That skill writes `<run>/axes/*.md` and `<run>/README.md`. `pr-dogfood` uses the
 same run directory (see [Where the record goes](#where-the-record-goes)), so phase 2
@@ -92,12 +98,37 @@ checkout path, the entry point and how to drive it, the spec or doc lines to jud
 against, and the output path. An agent that has to rediscover the dev server has
 spent its context on plumbing.
 
+**Cap browser-driving agents at 3 at a time** and queue the rest; they all share the
+one running dev server and must not start their own, and each closes its own browser
+session when done. A run that put ~4 reviews × 7 agents on one machine hit load 65,
+which turned timing-sensitive tests into false flakes — if load is already high
+(`uptime` above the core count), say so next to any timing-sensitive finding.
+
+**Bound the wait.** Give each agent ~15 minutes. Past that, check whether it is still
+working or dead: re-run once if dead, and if it still yields nothing, record the
+feature as `not completed — <why>` in the aggregate and its report slot. Never wait
+silently, and never let a missing report read as a pass.
+
+### Fixture notes and repro
+
+If the caller supplies a fixture-notes path, every agent reads it before choosing a
+venue or data — it records what this product needs in order to show the behaviour,
+and credentials only ever live at a pointer, never in the notes.
+
+When the shipped example cannot reproduce the behaviour, build the smallest failing
+input instead of abandoning the row: keep it untracked and local-only, say how under
+**How I reproduced it** in the feature report, and append a short reusable entry to
+the fixture notes (where the data lives, not secrets). If the author should have
+shipped a repro and did not, "PR ships no repro" is a finding.
+
 ### What each agent does
 
 1. **Get it running.** Follow the repo's own dev-server instructions; don't invent a
-   build path. If a prerequisite package is unbuilt, build it rather than concluding
-   the PR is broken — and record that you had to, because a broken getting-started
-   path is a real finding for the next person even when it isn't this PR's fault.
+   build path. If the caller supplies a dev command or URL, reuse that already-running
+   server instead of starting a second one, and don't stop a server this skill didn't
+   start. If a prerequisite package is unbuilt, build it rather than concluding the PR
+   is broken — and record that you had to, because a broken getting-started path is a
+   real finding for the next person even when it isn't this PR's fault.
 2. **Build the checklist from the docs**, not from the code. Each row is a promise
    the feature makes, quoted from a spec or a doc page with its location. A checklist
    written from the implementation can only confirm the implementation.
@@ -124,6 +155,23 @@ The most valuable step is the one that proves **absence**:
 An "it works" screenshot is weak evidence. "Here is the exact frame where it
 provably isn't" is strong.
 
+### Capture before / after
+
+When the change is visible, capture the same screen at the base commit and at the PR
+head, paired so the reader sees the delta without opening either alone. Never check
+out the base in the reviewed tree: `git worktree add <base-dir> <base>`, where
+`<base-dir>` is a caller-supplied base dir if given, else a temp dir outside
+`<run>/` (nothing under `<run>/` may be a worktree or a lock). Set it up with the
+[probe-worktree recipe](../code-review/SKILL.md#probe-worktree) (store-linked
+offline install, caller `localFiles` copied in), serve it on a different port, shoot
+it, then `git worktree remove --force <base-dir>`. Do it after the feature agents
+finish,
+and leave the head dev server running and untouched. Save both
+as `<run>/dogfood/<feature>/before-01-<what>.png` and `after-01-<what>.png`, and cite
+the pair from the feature report and phase 4. If the PR has no visual change, skip
+this and say so in one line in the explainer; a manufactured comparison is worse than
+none.
+
 ### The per-feature report
 
 `<run>/dogfood/<feature>.md`, one per feature. The **Results** table is the spine:
@@ -149,6 +197,10 @@ costs the author the same trace you just did.
 | Scenario | Expected (doc/spec) | Observed | Verdict |
 |---|---|---|---|
 | <what you did> | <quoted promise + where it is written> | <what happened, with numbers> | PASS / PARTIAL (B<n>) / **FAIL (B<n>)** / NOT TESTED |
+
+## How I reproduced it
+<only when the shipped example could not: the smallest failing input, where it lives,
+and the command to load it — untracked and local-only>
 
 ## Bugs
 
@@ -229,34 +281,38 @@ didn't cause will trust the three.
 
 ## 4. Explain
 
-Write `<run>/explainer.html`: one self-contained file. It exists because the people
-who need to understand a change — the PM, the designer, the next engineer — will not
-read a 1400-line diff, and a markdown file with no figures makes them read anyway.
+Write `<run>/explainer.md`. It exists because the people who need to understand a
+change — the PM, the designer, the next engineer — will not read a 1400-line diff,
+and a Markdown file with no figures makes them read anyway.
 
-Content, in this order. The order is the argument, not a template to pad:
+Plain CommonMark/GFM only: no HTML, CSS, templates, or embedded images. Mermaid
+fenced blocks are fine when a diagram is clearer than prose. No build step — a reader
+opens it from the repo or sends it to someone.
 
-1. **What this is**, in two sentences, with the head SHA named so the reader knows
-   what they are looking at.
-2. **The problem** — the concrete annoyance, not the abstraction. "Every space on a
-   floor looked identical" beats "lacked per-instance granularity".
-3. **The idea** — the one decision the rest follows from, with its rule stated as
-   arithmetic or a short pseudo-line. If the rule is a formula, show the formula.
-4. **A worked example with real numbers** from your own run, not from the PR body.
-   Show the before/after and the delta.
-5. **Figures** — the screenshots, inline, with captions that say what to look at and
-   what the numbers are. Side-by-side when they are a pair, because the comparison
-   is the content.
-6. **What it deliberately does not do** — the known gap, named, with where the design
+Sections, in this order. The order is the argument, not a template to pad:
+
+1. **Overview** — in two sentences, what this is, with the head SHA named so the
+   reader knows what they are looking at. Then the problem: the concrete annoyance,
+   not the abstraction. "Every space on a floor looked identical" beats "lacked
+   per-instance granularity". Then the idea — the one decision the rest follows from,
+   with its rule stated as arithmetic or a short pseudo-line. If the rule is a
+   formula, show the formula.
+2. **Core technical change** — the key mechanism, in a few paragraphs with short code
+   excerpts and `file:line` references. Enough that an engineer can find it in the
+   diff; not a retyping of the diff.
+3. **A worked example with real numbers** from your own run, not from the PR body.
+   Show the before, the after, and the delta.
+4. **Before / after** — the paired screenshots, with relative image paths and captions
+   that say what to look at and what the numbers are:
+   `![stacked floors, before](dogfood/stacked-floors/before-01-stacked.png)` and
+   `![stacked floors, after](dogfood/stacked-floors/after-01-stacked.png)`. A pair goes
+   in a two-column Markdown table, one column per side, because the comparison is the
+   content. If the PR has no visual change, say so in one line instead of a figure.
+5. **What it deliberately does not do** — the known gap, named, with where the design
    for it lives.
-7. **What surprised me** — your own dogfood findings, phrased as prose. This is the
+6. **What surprised me** — your own dogfood findings, phrased as prose. This is the
    section a reader trusts most, because it is the only part that could not have been
    generated from the diff.
-
-Make it look like a document, not a wiki dump: one reading column, real type, a
-figure that can be seen. Respect `prefers-color-scheme`. Keep it a single file with
-no build step — a reader should be able to open it from the repo or send it to
-someone. Do **not** embed the PR's screenshots as base64 if they are already in
-`evidence/`; relative paths keep the file readable and diffable.
 
 State at the top of the file how it was produced, including what you could not run.
 
@@ -273,6 +329,14 @@ One `<root>` per change, resolved once and reused by every phase:
 `<run>` (used throughout this skill) is `<root>/runs/<stamp>/` — the directory one
 review run writes to. Resolve both once, at the start, and pass `<run>`'s absolute
 path to every axis.
+
+**If the caller supplies a record root** — a work order or the user names a directory
+— use it verbatim: it wins over the table. Follow its existing layout if it has one;
+otherwise runs still go under `<root>/runs/<yyyy-mm-dd>-<hhmm>-<head7>/` as below.
+`<root>/README.md` is still the only file a later run may rewrite.
+
+A PR gets many runs over time — one per new head or re-review — and **each run is
+immutable**. Only the review-history table changes: newest first, one line per run.
 
 Under the **repo being reviewed**, not the reviewer's workspace — a workspace gets
 torn down and the record is about that code. Keyed by PR number because that is the
@@ -308,14 +372,14 @@ Each run directory is self-contained:
     └── 2026-11-26-0822-87c7c7a/
         ├── README.md        this run: verdict, one line per subject, links
         ├── axes/            from phase 2, written by each axis itself
-        │   └── {standards,spec,perf,placement}.md
+        │   └── {spec,architecture,local-optimization}.md
         ├── dogfood/
         │   ├── README.md      the aggregate: verdict, severity re-rates  (coordinator)
         │   ├── <feature>.md   one per feature, written by its own agent
         │   └── <feature>/     numbered screenshots: 01-place-dot.png, 02-walking.png, …
         ├── evidence/          frames that are not part of a feature walkthrough
         │   └── *.png          (phase-2 axis evidence, or a figure the explainer cites)
-        └── explainer.html   from phase 4
+        └── explainer.md     from phase 4
 ```
 
 Start by creating the run directory and resolving its absolute path — pass that to
@@ -341,7 +405,10 @@ only file a new run is allowed to rewrite. It should read like this:
 ```
 
 Newest first. "Notable" carries the one fact a reader needs to tell the runs apart —
-not a summary of everything in it.
+not a summary of everything in it. Columns are `Run | Head | Verdict | Notable`, and
+**Run links to `runs/<name>/`**. A caller may have already inserted this run's row
+with Verdict `pending`; fill that row in rather than adding a duplicate — the pending
+row is the caller's reservation for this run.
 
 `<root>/runs/<stamp>/README.md` is that run's index: verdict, one line per subject,
 links within the run. It is an index, not a second copy — if a finding appears in
@@ -421,4 +488,4 @@ In chat, answer the question the user actually asked — usually "is this good?"
 Record: <run>/  (history: <root>/runs/)
 ```
 
-Then stop. If they want the explainer opened or the comment posted, they will say so.
+Then stop. If they want to read the explainer or post the comment, they will say so.

@@ -74,9 +74,11 @@ Tests: `node --test "scripts/*.test.mjs"` (18 cases, no fixtures outside a tmpdi
 
 ## `code-review` shadows `mattpocock/skills`
 
-This repo ships its own `code-review` — a three-axis review (Standards / Spec / Perf)
-whose Perf axis delegates to `skills/code-review/references/perf-systems.md`, a
-five-axis systems pass (triage hot-vs-cold, then memory / layout / cpu / gpu / io).
+This repo ships its own `code-review` — a multi-axis review (Spec, Architecture,
+Local optimization, and OpenSpec when the diff touches `openspec/`). Architecture and Local optimization delegate to the
+`design-review` skill in diff mode; its perf detail lives in
+`skills/design-review/references/perf-systems.md`, a five-axis systems pass
+(triage hot-vs-cold, then memory / layout / cpu / gpu / io).
 
 It has **the same name** as the `code-review` inside `mattpocock/skills`, and that has
 two consequences you must know about:

@@ -1,16 +1,17 @@
 ---
 name: code-review
-description: "Multi-axis code review of the changes since a fixed point: Standards (does the code follow this repo's documented conventions?), Spec (does it implement what was asked?), Perf (does it cost what it should on the hot path?), and Placement (does each new unit belong where it was put?). Axes run as parallel sub-agents with independent context, each writing its own report file, and are reported separately. Use when reviewing a branch, a PR, or work-in-progress, or when asked to \"review since X\"."
+description: "Multi-axis code review of the changes since a fixed point: Spec (does it implement what was asked?), Architecture (placement and the repo's documented standards), Local optimization (does it cost what it should on the hot path?), OpenSpec (when the diff touches openspec/: is each change to the OpenSpec standard, and do its scenarios and tasks match the code?), and Docs (when the diff touches Markdown docs outside openspec/: audience fit, bloat/duplication, and accuracy against the diff). Architecture and Local optimization delegate to the design-review skill in diff mode. Axes run as parallel sub-agents with independent context, each writing its own report file, and are reported separately. Use when reviewing a branch, a PR, or work-in-progress, or when asked to \"review since X\"."
 ---
 
-Multi-axis review of the diff between a fixed point and `HEAD`:
+Multi-axis review of the diff between a fixed point and the working tree:
 
-- **Standards** — does the code follow this repo's documented conventions?
 - **Spec** — does it implement what the originating issue or task asked for?
-- **Perf** — does it cost what it should, on the paths that actually run often?
-- **Placement** — does each new unit belong in the home it was given?
+- **Architecture** — placement and the repo's documented standards. Delegates to `design-review` in diff mode.
+- **Local optimization** — does it cost what it should, on the paths that actually run often? Delegates to `design-review` in diff mode.
+- **OpenSpec** — only when the diff touches an `openspec/` tree: is each change written to the OpenSpec standard, and do its scenarios and tasks match the code?
+- **Docs** — only when the diff touches Markdown documentation outside `openspec/`, `.scratch/`, and `pr-review/`: does each doc fit its audience without bloat, duplication, or false claims?
 
-Each axis runs as a **sub-agent with a fresh context window** so one axis cannot anchor another, and so a Standards pass can't mask a Spec failure. This skill routes and aggregates; it does not review inline.
+Each axis runs as a **sub-agent with a fresh context window** so one axis cannot anchor another, and so clean placement can't mask a Spec failure. This skill routes and aggregates; it does not review inline.
 
 **Every run leaves a record on disk.** Each axis writes its own file under `<run>/axes/` and the coordinator writes `<run>/README.md` — see [§3](#3-decide-where-the-record-goes). The chat answer is a summary of the record, never a substitute for it: a review that exists only in the transcript is gone when the session ends, and a coordinator retyping findings is producing a transcription, not evidence.
 
@@ -20,14 +21,19 @@ The order below is the process. Do not skip ahead to findings.
 
 Take the ref from the user — a SHA, branch, tag, `main`, `HEAD~5`. If they didn't name one, ask; do not guess `main`.
 
+Reviewing a PR, or when the caller supplies a base SHA, makes **that base the fixed point**: `git diff --merge-base <base>`. Fall back to the merge-base with the default branch only when no base is given — a local `master` can point somewhere else and produce a diff for a tree nobody asked about.
+
 ```bash
-git rev-parse <fixed-point>                 # fail here, not inside three sub-agents
-git diff <fixed-point>...HEAD --stat        # three-dot = merge-base, not the tip
+git rev-parse <fixed-point>                   # fail here, not inside three sub-agents
+git diff --merge-base <fixed-point> --stat    # merge-base vs working tree: committed + uncommitted
 git log <fixed-point>..HEAD --oneline
-git diff <fixed-point>...HEAD
+git diff --merge-base <fixed-point>           # untracked files are listed separately
+git ls-files --others --exclude-standard --full-name -- ':(top)' ':(top,exclude).scratch' ':(top,exclude)pr-review'   # untracked outside the plan and review records
 ```
 
-Empty diff → stop, say so, don't spawn anyone. Before reviewing, size the change:
+`--merge-base` gives the same diff as the old three-dot form on a clean tree, and adds uncommitted tracked edits. Untracked files never appear in `git diff`; list them and review their contents too. `.scratch/` and `pr-review/` are excluded: the plan is the input, and the records are this review's own output, not part of the change.
+
+Empty diff and no untracked files → stop, say so, don't spawn anyone. Before reviewing, size the change:
 
 ```
 ~100 lines    Good — reviewable in one sitting.
@@ -37,11 +43,15 @@ Empty diff → stop, say so, don't spawn anyone. Before reviewing, size the chan
 
 Watch *file* size as well as diff size. A small diff that pushes a file past ~1000 total lines is a decomposition hint, not a nit. Complete file deletions and mechanical refactors are the exception — the reviewer only verifies intent.
 
-## 2. Find the spec and the standards
+## 2. Find the spec
 
-**Spec source**, in order: issue/ticket references in the commit messages (`#123`, `Closes #45`, `ABC-42`); a path the user passed; a spec under `docs/`, `specs/`, or `.scratch/` matching the branch. If none exists, ask once — then let the Spec axis report "no spec available" rather than inventing requirements.
+**Spec source**, in order: `.scratch/<branch>/plan.md` first, where `<branch>` is `git branch --show-current` and `/` in branch names becomes folders; on a detached HEAD, use `.scratch/detached-<short-sha>/plan.md` from `git rev-parse --short HEAD`; then issue/ticket references in the commit messages (`#123`, `Closes #45`, `ABC-42`); a path the user passed; a spec under `docs/` or `specs/`. If none exists, ask once — then let the Spec axis report "no spec available" rather than inventing requirements.
 
-**Standards source**: every file in the repo that documents how code should be written. `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, and any style doc must all be on the list if present.
+The Architecture axis finds the repo's standards files itself — `design-review` owns that step.
+
+**OpenSpec changes.** List every path in the diff and the untracked list under `**/openspec/`. Each `<root>/openspec/changes/<id>/` outside `changes/archive/` is a change under review; `<root>` is the directory holding that `openspec/`, so nested projects keep their own root. Also note archive moves (`changes/archive/…`) and direct edits to `openspec/specs/`. None of these → the OpenSpec axis does not run; say "not applicable — diff touches no `openspec/`" in the index instead of spawning it.
+
+**Docs files.** List every `*.md` / `*.mdx` path in the diff and the untracked list outside `**/openspec/`, `.scratch/`, and `pr-review/`. None → the Docs axis does not run; say "not applicable — diff touches no docs" in the index instead of spawning it.
 
 ## 3. Decide where the record goes
 
@@ -65,25 +75,25 @@ Add the directory to `.gitignore` only if the repo already ignores review notes;
 
 Issue all sub-agent calls together, in the foreground, and aggregate what comes back. Paste each axis's material into its brief — a sub-agent has no other access to it.
 
+**Model split (Phase 6 Round 1):** Keep the strong review model (e.g. Neon) strictly for **Architecture**, **Spec**, and **final synthesis** (plus **Local optimization** only when the diff touches a hot path). Explicitly run mechanical **OpenSpec**, **Docs**, and **cold-path Local optimization** subagents on the standard model (`litellm/mappedin/standard`).
+
 **Each axis writes its own file**, so a finding cannot be softened or dropped in transit. Put this line in every brief:
 
 > Write your report to `<run>/axes/<axis>.md` before you finish. It is the record; your returned summary may be shorter. Do not write anywhere else.
 
-An axis is therefore read-only **except** its own report file. Say so explicitly, because "do not modify any file" and "write your report" otherwise read as a contradiction and the agent skips the write:
+An axis is therefore read-only in the reviewed working tree; code changes happen only in the [probe worktree](#probe-worktree). Say so explicitly, because "read-only" and "mutate to verify" otherwise read as a contradiction and the agent skips the mutation:
 
-> Read-only: do not modify the code under review. Your report file is the one permitted write.
+> Read-only in the reviewed working tree: do not modify the code under review. Mutations happen only in the probe worktree. Your report file is the one permitted write.
 
 If an axis could not run (no spec, all cold paths), it still writes its file saying which and why. An absent file is indistinguishable from a crash.
 
-### Standards
+**Give every axis a deadline** — ~15 minutes — then check whether the agent is still working or dead. Re-run it once if dead; if it still yields nothing, write `<run>/axes/<axis>.md` as `not completed — <why>` and say the same in the run README. Never wait silently, and never let a missing file read as a pass: the file exists so absence and failure are distinguishable.
 
-Brief includes the diff command, commit list, the standards files, and [the smell baseline](#the-smell-baseline) pasted in full.
-
-> Report, per file/hunk, (a) every place the diff violates a documented standard — cite the file and rule; (b) any baseline smell — name it and quote the hunk. Documented breaches may be hard violations; baseline smells are always judgement calls. A documented repo standard always overrides the baseline. Skip anything tooling enforces. Under 400 words.
+**If an axis drives a browser**, cap those at 3 at once and queue the rest; they share the one running dev server and each closes its own browser session. Note high machine load (`uptime` above the core count) next to any timing-sensitive finding — a loaded machine manufactures flakes that look like real regressions.
 
 ### Spec
 
-Brief includes the diff command, commit list, and the spec text or path.
+Brief includes the diff command, the untracked-file list, commit list, and the spec text or path.
 
 > Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each. Under 400 words.
 
@@ -91,30 +101,84 @@ No spec → skip this axis and say so. Do not manufacture requirements.
 
 ### Mutation — give it to an axis, not to prose
 
-A green suite is evidence of nothing until a deliberate break makes it red. **Mutation is a step in an axis brief, not a paragraph in this skill**, because a step the reader has to interpret is a step that gets skipped. Give it to the axis whose findings it can overturn:
+A green suite is evidence of nothing until a deliberate break makes it red. **Mutation is a step in an axis brief, not a paragraph in this skill**, because a step the reader has to interpret is a step that gets skipped. The Architecture axis does its own mutation check (see `design-review`); give this one to the Spec axis when a claimed behaviour has no test reaching it:
 
-- **Standards**, when the change's tests are in question: **check the tests by experiment, not by reading.** Invert one condition the change adds (drop a negation, swap `&&` for `||`), run the suite, restore the file from a copy. A mutation that stays green is a finding — name the missing test case. A green suite that survives a deliberate break is evidence of nothing.
 - **Spec**, when a claimed behaviour has no test reaching it: delete or invert the call site the claim depends on and re-run. Report the number of tests that stayed green; if it is the whole suite, say so in those words.
 
-Every mutation restores the file from a copy before moving on, and the report says which mutations were tried and what each result was. A mutation that stayed green because the code is *unreachable* is a different finding from one that stayed green because no test covers it — say which, and prove it (an unreachable branch can be shown with a one-line script; an untested one cannot).
+Every mutation runs in the [probe worktree](#probe-worktree) and restores the file before moving on, and the report says which mutations were tried and what each result was. A mutation that stayed green because the code is *unreachable* is a different finding from one that stayed green because no test covers it — say which, and prove it (an unreachable branch can be shown with a one-line script; an untested one cannot).
 
-### Perf
+### Probe worktree
 
-Perf is **its own pass, not a table of web-backend smells**. Full detail lives in [references/perf-systems.md](references/perf-systems.md) — read it before spawning this axis.
+Reviewers should keep changing code to verify things, but concurrent axes mutating the reviewed checkout gave a dogfood run a leftover mutation and an HMR reload mid-measurement, and that checkout is also where a dev server is watching. So **all code-changing work happens in one probe worktree per review**, never in the reviewed checkout; read-only analysis stays parallel and reads the reviewed checkout directly.
 
-Three rules govern it:
+- Put the probe **outside the record**: a caller-supplied probe dir if given, else a fresh `mktemp -d`. Nothing under `<run>/` may be a worktree or a lock — the record is immutable and may sit inside another repo. `git worktree add <probe> HEAD` on first need.
+- Set it up store-linked and offline — e.g. `pnpm install --frozen-lockfile --prefer-offline`; hard links make it cheap.
+- **Mirror the working tree into the probe, not just HEAD.** After `git worktree add`, run `git diff HEAD --binary | git -C <probe> apply --allow-empty` to replay uncommitted tracked edits (a no-op on a clean tree), then copy untracked files NUL-safely, excluding the plan and review records: `git -C <reviewed> ls-files -z --full-name --others --exclude-standard -- ':(top)' ':(top,exclude).scratch' ':(top,exclude)pr-review' | while IFS= read -r -d '' f; do mkdir -p "<probe>/$(dirname "$f")"; cp -p "<reviewed>/$f" "<probe>/$f"; done` (`<reviewed>` is the reviewed checkout root). Also copy in any caller-supplied `localFiles`. Then snapshot the mirrored tree as a throwaway detached commit: `git -C <probe> add -A && git -C <probe> -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=review -c user.email=review@localhost commit --allow-empty -qm 'probe snapshot'` and set `snapshot=$(git -C <probe> rev-parse HEAD)`. The `-c` flags turn hooks and signing off for this command only — not `--no-verify` — because the snapshot lives only in the probe; real commits keep their hooks. The commit is detached, never pushed, and never touches the user's branches. Without the mirror, mutations run against code that is not under review; without the snapshot, the guard below would delete the mirrored untracked files.
+- Take turns with `mkdir <probe>.lock`; the holder writes its axis name and a timestamp to `<probe>.lock/owner`. Waiters give up after ~10 min. Release with `rm -rf <probe>.lock` only after the restore below. A lock older than the axis deadline (~15 min) whose holder is confirmed dead may be broken — but run the guard and restore the probe first.
+- `git worktree remove --force <probe>` when the review ends.
 
-1. **Triage hot vs cold first.** The axis only exists for code on a path that runs per-frame, per-entity, or per-element. Setup, teardown, and one-shot work are cold; simple beats fast there.
-2. **All cold → skip the axis and say so.** That is the most common correct answer, not a failure to review.
-3. **Every finding names the path** it runs on and carries a measurement status: `measured` | `estimated` | `unverified`. If you cannot name the per-frame path, it is not a finding. Every finding also cites the cost-model rule it invokes — no rule, no finding.
+Before any restore or clean, run this guard literally. `git -C ""` runs in cwd, so an empty `$probe` otherwise wipes the reviewed checkout:
 
-### Placement
+```bash
+[ -n "$probe" ] || { echo "probe path empty"; exit 1; }
+probe=$(cd "$probe" && pwd -P) || exit 1
+[ -n "$reviewed" ] || { echo "reviewed path empty"; exit 1; }
+reviewed=$(cd "$reviewed" && pwd -P) || exit 1
+[ -n "$snapshot" ] || { echo "snapshot empty"; exit 1; }
+probe_top=$(git -C "$probe" rev-parse --show-toplevel) || exit 1
+reviewed_top=$(git -C "$reviewed" rev-parse --show-toplevel) || exit 1
+[ "$probe_top" = "$probe" ] || { echo "probe toplevel mismatch"; exit 1; }
+[ "$probe_top" != "$reviewed_top" ] || { echo "probe is the reviewed checkout"; exit 1; }
+git -C "$probe" reset --hard "$snapshot" && git -C "$probe" clean -fd
+```
 
-Brief: "Run the `placement-review` skill (`~/.agents/skills/placement-review/SKILL.md`) in review mode against `<fixed-point>`. You are the reviewer; do not spawn another." It asks whether each new unit, test included, belongs in an existing home — a loop to fold into, a better layer, an existing test to extend. Read-only apart from its own report file.
+Never write `cd <probe> && git clean`.
+
+### Architecture
+
+Brief: "Run the `design-review` skill (`~/.agents/skills/design-review/SKILL.md`) in diff mode, architecture lens, against `<fixed-point>`. You are the reviewer; do not spawn another. Read its Questions and Verify sections first. Lead your report with **`API: NONE`** or a prominent **`API CHANGES`** table auditing every public surface against both `<fixed-point>` and the latest release tag — in App Framework, check all 8 surfaces: `src/public/*` exports, plugin `zod` config keys/defaults, `services.get(...)` methods, `defineExtensionPoint`, layout/block slots, URL routes & query params, `data-mi-element` CSS hooks, and `docs/features/*.md`. Flag any unapproved Tier A API change (breaking, default, route/query-param, or new plugin/service/extension-point/slot contract) as **Critical:** (blocks merge)." It asks whether each new unit, test included, belongs in an existing home — a loop to fold into, a better layer, an existing test to extend — and whether the change follows the repo's documented standards. Read-only in the reviewed checkout except its own report file; mutate only in the [probe worktree](#probe-worktree).
+
+### Local optimization
+
+Brief: "Run the `design-review` skill (`~/.agents/skills/design-review/SKILL.md`) in diff mode, local optimization lens, against `<fixed-point>`. You are the reviewer; do not spawn another." It triages hot vs cold across the diff, and if all changed paths are cold, says so and stops. Every finding names the path it runs on, its measurement status (`measured` | `estimated` | `unverified`), and the cost-model rule. Full detail in `design-review`'s `references/perf-systems.md`. Read-only apart from its own report file.
+
+### OpenSpec
+
+Runs only when §2 found OpenSpec paths. Brief includes each `<root>` and change id, the archive moves and `openspec/specs/` edits, the diff command and its fixed point, and the untracked-file list. The standard is whatever the reviewed repo resolves, not a checklist from memory. Mechanical checks run through the `openspec` CLI — reading is for the gaps the CLI does not cover — and every finding names the command that fixes it.
+
+> Review OpenSpec changes against this repo's standard. Run `openspec` from `<root>`. Per change id:
+>
+> 1. **Complete but not archived.** `openspec list --json`: an active change with `status: "complete"` on the base branch, or this change once review is clean, is Required. Fix: `openspec archive <id> --yes` then `openspec validate --all --strict`, as the PR's last commit. Team convention: OpenSpec only says "Archive the change after the project's review requirements are satisfied." (schema.yaml:259); it never mentions PRs.
+> 2. **Archive is the real gate.** On a throwaway copy: `tmp=$(mktemp -d); cp -R <root>/openspec "$tmp/"; (cd "$tmp" && openspec archive <id> --yes --json)`. Non-zero is Required; quote the error. Read-only — no worktree or repo write; the root resolves without git.
+> 3. **Archived changes finished.** `openspec validate --archived`; any failure is Required, quoted, naming the change and incomplete task.
+> 4. **Edits to another change.** Team convention. From the repo root: `git diff --name-only <base>... -- '<root>/openspec/changes/'` plus untracked files there, minus this change and `changes/archive/`. Any remaining path is Required: if complete, `openspec archive <that-id> --yes`, then re-express it as a `MODIFIED` requirement (whole requirement, every surviving scenario — sync-specs.js:242); if active, its own PR.
+> 5. **Validator.** `openspec validate <id> --type change --strict --json`. Every issue is Required, quoted with its path. No `openspec` on `PATH`: say "validator unavailable" and do the reading checks by hand; never install it.
+> 6. **Resolved standard.** Schema: `openspec schema which <schema>` (name in `.openspec.yaml`); read its `schema.yaml`, `templates/` and `openspec/config.yaml` `rules:`. Check every artifact (proposal, design, tasks, deltas) against its template sections and rules; a missing section or broken rule is Required, quoted.
+> 7. **Validator gaps.** Each `#### Scenario:` has a concrete WHEN and observable THEN ("works correctly" is not one). Each `MODIFIED` restates the whole requirement (archive replaces the whole block) from `openspec show <capability> --type spec`; `openspec show <id> --type change --diff` previews it. Each `REMOVED` gives a reason and migration. Proposal capabilities match `specs/` folders. Id is kebab-case, verb-first.
+> 8. **Spec against code**, when the diff has non-`openspec/` files. Per scenario name the reaching test (`file:line`) or "no test"; per task, `[x]` work is in the diff. A `[ ]` whose work is in the diff, or uncovered diff behaviour, is a finding.
+> 9. **Visual evidence**, when the change is user-visible. Every visual scenario must be covered — either by a committed visual-test baseline on the branch, or by a consolidated `evidence/<capture-slug>/before.png` and `after.png` pair with an `evidence/README.md` row listing all `#### Scenario:` headings (word for word) and setup that frame proves. **Prefer the fewest screenshots possible**: one frame proving multiple scenarios/changes is better than one pair per scenario — do not require separate captures when a single frame already shows them, and flag redundant or baseline-duplicating captures to trim. Open each image; the after must show every THEN mapped to it under the same setup. Uncovered visual behaviour, wrong/contradictory images, or undocumented multi-scenario coverage is Required; an uncapturable scenario needs a reason.
+>
+> **CLI fixes only.** When `openspec` does the fix — archive, spec updates — name the CLI command. Hand-moving a folder or hand-editing `openspec/specs/` is itself a finding; except a mechanical delta edit the archive error asks for, which the finding names. An edit to `openspec/specs/` no archived change accounts for bypasses the change flow: Required, fix `openspec archive`.
+>
+> Read-only; your report is the only permitted write. Under 500 words.
+
+### Docs
+
+Runs only when §2 found Markdown docs outside `openspec/`, `.scratch/`, and `pr-review/`. Brief includes the doc paths, the diff command and fixed point, and the repo's doc rules (from `AGENTS.md` / `CLAUDE.md` / doc checks such as `scripts/check-feature-docs.*`).
+
+> Audit the touched docs for audience fit, bloat, and truth against the diff:
+>
+> 1. **Audience & context budget.** Identify who consumes each doc (e.g. consumer/agent-ingested reference like `docs/features/*.md`, contributor guide, `AGENTS.md`, `ARCHITECTURE.md`) and apply the repo's documented rules. Flag internal implementation essays, PR archaeology, test-file inventories, or unexported internal hooks/paths leaking into consumer or agent-context docs.
+> 2. **Bloat & duplication.** Flag prose that repeats another doc (link in one line instead), restates values derivable from types/code, pads what a table or snippet says in a fraction of the lines, or edits conflict-hotspot status docs (e.g. `docs/PROJECT_PLAN.md`) on feature PRs.
+> 3. **Truth against the diff.** Every symbol, config key, default, path, and behaviour claimed in the touched docs must match the diff; flag wrong/stale claims or public API/config changes left undocumented.
+>
+> Name concrete cuts (`file:line` and what to delete or collapse). Read-only; your report is the only permitted write. Under 400 words.
 
 ## 5. Aggregate
 
-Report under `## Standards`, `## Spec`, `## Perf`, `## Placement` — separate, lightly cleaned for grammar only, **not merged and not reranked across axes**. Keeping them apart is the point: clean Standards must not bury a Spec failure. The *chat* columns may be condensed; the axis files under `<run>` stay verbatim (see [Write the index](#write-the-index)).
+Lead the aggregate summary with a one-line **`API:`** banner copied from the Architecture axis (`API: NONE` or `API CHANGES (Tier A / Tier B): <surfaces>`), so public API changes are never buried.
+
+Report under `## Spec`, `## Architecture`, `## Local optimization`, `## OpenSpec` when it ran, and `## Docs` when it ran — separate, lightly cleaned for grammar only, **not merged and not reranked across axes**. Keeping them apart is the point: clean Architecture must not bury a Spec failure. The *chat* columns may be condensed; the axis files under `<run>` stay verbatim (see [Write the index](#write-the-index)).
 
 Within each axis, order by leverage. Label every finding:
 
@@ -186,29 +250,33 @@ Two outputs, and they are not the same document. The files under `<run>` are the
 └── runs/<stamp>/
     ├── README.md      this run's index
     ├── axes/
-    │   ├── standards.md   each axis, verbatim, written by its own sub-agent
-    │   ├── spec.md        never retyped by the coordinator
-    │   ├── perf.md
-    │   └── placement.md
+    │   ├── spec.md                each axis, verbatim, written by its own sub-agent
+    │   ├── architecture.md        never retyped by the coordinator
+    │   ├── local-optimization.md
+    │   ├── openspec.md            only when the diff touches openspec/
+    │   └── docs.md                only when the diff touches docs outside openspec/
     └── evidence/      frames, logs, traces a claim depends on  (optional)
 ```
 
 **Chat**, in this shape:
 
 ```markdown
-## Review: <change> since <fixed-point>
-
-## Standards
-<findings, labelled>
+## Review: <change> since <fixed-point> (working tree included)
 
 ## Spec
 <findings, labelled — or "no spec available">
 
-## Perf
-<findings, or "all changed paths are cold — skipped">
+## Architecture
+<placement table + standards findings, labelled — or "every new unit has a justified home; no standard breached">
 
-## Placement
-<placement-review table, or "every new unit has a justified home">
+## Local optimization
+<perf findings, or "all changed paths are cold — skipped">
+
+## OpenSpec
+<validator result + findings per change id, or "not applicable — diff touches no openspec/">
+
+## Docs
+<audience/bloat/accuracy cuts, labelled — or "not applicable — diff touches no docs">
 
 ## Checklist
 - [ ] Change matches the spec
@@ -226,24 +294,7 @@ Two outputs, and they are not the same document. The files under `<run>` are the
 - [ ] **Request changes** — required findings must be addressed
 ```
 
-**Approval standard:** approve when the change definitely improves overall code health, even if imperfect. Don't block for not being written the way you would have written it. Do block for anything Critical, for a Spec mismatch, or for a hot-path regression that is `measured` or `estimated`.
-
-## The smell baseline
-
-Applies even when a repo documents nothing. Two rules bind it: **the repo overrides** — a documented standard always wins where it endorses something flagged here; and **always a judgement call** — each is a labelled heuristic ("possible Feature Envy"), never a hard violation. Skip anything tooling already enforces.
-
-- **Mysterious Name**: a function, variable, or type whose name doesn't reveal what it does or holds. → rename it; if no honest name comes, the design's murky.
-- **Duplicated Code**: the same logic shape appears in more than one hunk or file in the change. → extract the shared shape, call it from both.
-- **Feature Envy**: a method that reaches into another object's data more than its own. → move the method onto the data it envies.
-- **Data Clumps**: the same few fields or params keep travelling together (a type wanting to be born). → bundle them into one type, pass that.
-- **Primitive Obsession**: a primitive or string standing in for a domain concept that deserves its own type. → give the concept its own small type.
-- **Repeated Switches**: the same `switch`/`if`-cascade on the same type recurs across the change. → replace with polymorphism, or one map both sites share.
-- **Shotgun Surgery**: one logical change forces scattered edits across many files in the diff. → gather what changes together into one module.
-- **Divergent Change**: one file or module is edited for several unrelated reasons. → split so each module changes for one reason.
-- **Speculative Generality**: abstraction, parameters, or hooks added for needs the spec doesn't have. → delete it; inline back until a real need shows.
-- **Message Chains**: long `a.b().c().d()` navigation the caller shouldn't depend on. → hide the walk behind one method on the first object.
-- **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
-- **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
+**Approval standard:** approve when the change definitely improves overall code health, even if imperfect. Don't block for not being written the way you would have written it. Do block for anything Critical, for a Spec mismatch, for an OpenSpec change that fails `validate --strict`, or for a hot-path regression that is `measured` or `estimated`.
 
 ## Rationalizations
 
@@ -262,4 +313,5 @@ Applies even when a repo documents nothing. Two rules bind it: **the repo overri
 
 ## See also
 
-- [references/perf-systems.md](references/perf-systems.md) — the systems/perf axis in full: hot/cold triage, memory, data layout, CPU, GPU, IO.
+- [../design-review/SKILL.md](../design-review/SKILL.md) — the Architecture (placement + standards) and Local optimization lenses this skill delegates to.
+- [../design-review/references/perf-systems.md](../design-review/references/perf-systems.md) — the systems/perf pass in full: hot/cold triage, memory, data layout, CPU, GPU, IO.
