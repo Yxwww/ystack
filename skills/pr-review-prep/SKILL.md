@@ -5,8 +5,8 @@ description: >-
   architecture mental model. Use when the user wants to review a PR ("review
   #X", "next one in the chain"), onboard into unfamiliar code touched by a PR,
   or inspect/update their architecture map ("show my architecture map",
-  "explain an area", "mark an area known"). Not for autonomous diff review
-  (use code-review).
+  "explain an area", "mark an area known"). Not for diff-only automated review
+  (use code-review) or live browser dogfooding/proof reports (use pr-dogfood).
 compatibility: >-
   Requires `gh` for PR metadata. Optional: `rex` for airdropped shells and
   preview tabs, `agent-browser` for the live smoke load, and Orca inline visuals
@@ -21,7 +21,7 @@ give the **delta**; for **fog of war** areas, bridge from the nearest known **an
 with a visual system map before diving into the diff.
 
 The body below airdrops a Rex shell into the checkout, starts and verifies a
-persistent LAN preview for the PR's venue/demo, renders a visual system overview
+persistent LAN preview for the PR's demo/app, renders a visual system overview
 and UI evidence, audits design traps and repo invariants, and delivers a scannable
 Reviewer Brief with a guided reading order.
 
@@ -62,11 +62,11 @@ Run these together before writing anything:
    dependency, package, or reference app, read its **source repo** (path named in the
    repo's `AGENTS.md` or repo dev skill) rather than digging into compiled `node_modules/`
    or `dist/` builds.
-5. **Start & verify a persistent preview for the target venue/demo** *(whenever a local
+5. **Start & verify a persistent preview for the target demo/app** *(whenever a local
    checkout exists and the repo has a runnable web/UI app)*:
-   - **Identify the target venue/demo** from the PR body, evidence notes, or active
+   - **Identify the target demo/app** from the PR body, evidence notes, or active
      project scope per the repo's `AGENTS.md` or repo dev skill (e.g. the project's
-     canonical demo venue or a specific demo fixture — never silently fall back to an
+     canonical demo app or a specific demo fixture — never silently fall back to an
      unconfigured default when the PR targets a specific one).
    - **Wire gitignored local dev config/auth & repro overrides:** check whether the
      worktree already has the local config/auth file the app needs (path and format
@@ -93,7 +93,7 @@ Run these together before writing anything:
         fallback).
      2. Run a quick headless smoke load against the target URL (including the PR's
         relevant route/query params, e.g. `#/?lang=pt`) with `agent-browser` (one
-        session, closed cleanly afterward) to confirm the target venue actually loads
+        session, closed cleanly afterward) to confirm the target demo/app actually loads
         and renders with zero auth failures, page errors, or fatal console errors. Fix
         any config/boot issue before handing the URL to the reviewer, and note the
         exact 1–2 click steps to exercise the change (or compare `before` vs `after`).
@@ -101,7 +101,7 @@ Run these together before writing anything:
 **Completion criterion:** Every touched subsystem is classified (`known` / `drifted` /
 `fog of war`), every fog-of-war area has a named known **anchor** (or top-level entry
 point if the repo is brand new), any runnable UI preview is live and verified on the
-target venue, and you can state in one sentence what breaks if this PR is reverted.
+target demo/app, and you can state in one sentence what breaks if this PR is reverted.
 
 ## 2. Audit design traps & repo invariants
 
@@ -183,7 +183,7 @@ mention as a clickable Markdown link with its full URL.
 ```markdown
 **[repo#<num>](<url>)** — `<title>` (`<headRefName>` → `<baseRefName>`, `<head7>`, <Draft|Ready>)
 **Rex:** <added window / created session> `<label>` in `<worktree-path>` (<clean|dirty>)
-**Preview:** `http://localhost:<port>/<path-or-query>` · LAN `http://<lan-ip>:<port>/<path-or-query>` (`<target-venue>`, verified live in Rex tab `<tab>`) *(omit if non-UI or no checkout)*
+**Preview:** `http://localhost:<port>/<path-or-query>` · LAN `http://<lan-ip>:<port>/<path-or-query>` (`<target-demo>`, verified live in Rex tab `<tab>`) *(omit if non-UI or no checkout)*
 **Map:** Known: `<areas or none>` · Fog of war: `<areas or none>` · Drifted: `<areas or none>` · **API:** `<None | +N added / ~N updated / -N removed>` *(omit Drifted if none; note if freshly seeded)*
 
 <::orca-visual{file="..." title="..."} when in Orca, or compact ASCII system diagram in terminal>
@@ -212,7 +212,7 @@ mention as a clickable Markdown link with its full URL.
 - **What's verified:** <unit / visual / live browser — vs just read>.
 - **Remote (`<head7>`):** `<MERGEABLE|CONFLICTING>`, CI `<X/Y pass|fail|running>`, reviews `<status>`.
 
-Reply **`before`** (temporarily revert locally to repro live), **`walkthrough`** (tour stop by stop), **`explain <area>`** (explore a fog-of-war area), **`lan <venue>`** (switch venue/restart preview), **`next`** (next PR in stack), or **`done`** (clean up & update map).
+Reply **`before`** (temporarily revert locally to repro live), **`walkthrough`** (tour stop by stop), **`explain <area>`** (explore a fog-of-war area), **`lan <demo>`** (switch demo/restart preview), **`next`** (next PR in stack), or **`done`** (clean up & update map).
 ```
 
 ## 5. Update the Mental Model
@@ -234,11 +234,11 @@ Follow [`references/mental-model.md`](references/mental-model.md) for update rul
 
 ## 6. On-demand follow-ups
 
-- **`lan [venue]` / "serve on local network":** start, restart, or switch the
+- **`lan [demo]` / "serve on local network":** start, restart, or switch the
   persistent Rex-hosted LAN preview (`0.0.0.0` on a free port, never killing unrelated
-  servers) for the requested or PR-target venue/demo, wire any gitignored config/auth,
+  servers) for the requested or PR-target demo/app, wire any gitignored config/auth,
   verify it boots cleanly on the LAN URL with zero auth/page errors, and print both
-  localhost and LAN URLs plus which venue/config is loaded.
+  localhost and LAN URLs plus which demo/config is loaded.
 - **`walkthrough` / "walk me through it":** tour the PR in **reading order** (entry
   seam → state/logic → side effects/UI → tests), 1–2 stops per turn, anchoring each
   stop to the system map and updating the mental model as areas click.

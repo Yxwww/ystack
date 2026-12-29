@@ -35,7 +35,7 @@ A finding without all three parts is not a finding. Drop it.
 |---|---|
 | **Hot-path claim** | Name the per-frame / per-entity / per-element path this code runs on. A caller, a loop, a callback, a tick. "It's called a lot" is not a path. |
 | **Measurement status** | `measured` (profiler, counter, benchmark), `estimated` (countable from the code: N allocs/frame, K draw calls), or `unverified` (a hypothesis — say what would confirm it). |
-| **Rule invoked** | Cite the file and a section that exists there, e.g. `<repo>/CODING_STYLE.md > <section>`, `~/.pi/agent/CLAUDE.md > Programming Style > Memory and CPU` (if present), or this file's cost model stated explicitly. No rule, no finding. |
+| **Rule invoked** | Cite the file and a section that exists there, e.g. `<repo>/CODING_STYLE.md > <section>`, `~/.pi/agent/CLAUDE.md > Programming Style > Memory and CPU` (if present), or this file's cost model stated explicitly. If neither a repo cost-model doc nor a local style doc exists, cite `perf-systems.md > <axis> checklist` directly. No rule, no finding. |
 
 Prefer **directional and countable** over timing: allocations per frame, draw calls added,
 bytes copied, indirections per element. Countable claims survive refactoring; guessed
@@ -192,6 +192,6 @@ has stopped being a perf review.
 - **Never flag cold-path cost.** Init, setup, teardown, and migrations may be clear over fast.
 - **Reject clarity-for-nothing trades.** If the gain is unmeasurable and the code gets
   harder, report it as `considered and declined`, not as a finding.
-- **The repo's cost model beats yours.** Read the repo's `CODING_STYLE.md` / `STYLE.md` / `PERFORMANCE.md` / `AGENTS.md` Performance section, then `~/.pi/agent/CLAUDE.md` `Programming Style` if present, first; a CRUD handler is not a frame loop. If neither exists, ask the caller or state this file's cost model explicitly as the standard rather than reporting no findings.
+- **The repo's cost model beats yours.** Read the repo's `CODING_STYLE.md` / `STYLE.md` / `PERFORMANCE.md` / `AGENTS.md` Performance section, then `~/.pi/agent/CLAUDE.md` `Programming Style` if present, first; a CRUD handler is not a frame loop. If neither a repo cost-model doc nor a local style doc exists, cite `perf-systems.md > <axis> checklist` directly.
 - **No invented measurements.** `unverified` is honest; a fabricated millisecond figure is not.
 - **Declining is a valid result.** A clean diff gets `no findings` plus the paths checked.

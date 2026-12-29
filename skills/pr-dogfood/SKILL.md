@@ -1,6 +1,6 @@
 ---
 name: pr-dogfood
-description: "Understand a pull request, then prove it works: read the change until you can explain it, run the multi-axis review, dogfood it live in a browser with one agent per feature, and write the record — a per-feature dogfood report, the re-rated aggregate, and a Markdown explainer a human can read without opening the code. Each review run writes a timestamped directory under pr-review/<n>/runs/, so the review history accumulates instead of being overwritten. Use when the user says \"review this PR\", \"dogfood it\", \"check this PR works\", \"explain what this PR does\", or drops a PR URL/number. Also use when they want a clear Markdown write-up of a branch or a diff, even if they never say the word review."
+description: "Understand a pull request, then prove it works: read the change until you can explain it, run the multi-axis review, dogfood it live in a browser with one agent per feature, and write the record — a per-feature dogfood report, the re-rated aggregate, and a Markdown explainer a human can read without opening the code. Each review run writes a timestamped directory under pr-review/N/runs/, so the review history accumulates instead of being overwritten. Use for live browser dogfooding, a proof report, and a human explainer; use when the user says \"dogfood it\", \"check this PR works\", \"explain what this PR does\", or drops a PR URL/number, or wants a clear Markdown write-up of a branch or a diff even without saying review. Not for diff-only automated review (use code-review) or interactive human review prep/walkthrough (use pr-review-prep)."
 ---
 
 # pr-dogfood
@@ -78,7 +78,7 @@ independently — a change can be perfectly reviewed and completely inert, and t
 most common bug in a well-tested PR is a call site no test reaches.
 
 Dogfood the *product in the state a customer sees*, not the test suite. Load the real
-example, use the real venue, and report what happened.
+example, use the real demo, and report what happened.
 
 ### Split the PR into features and fan out
 
@@ -112,7 +112,7 @@ silently, and never let a missing report read as a pass.
 ### Fixture notes and repro
 
 If the caller supplies a fixture-notes path, every agent reads it before choosing a
-venue or data — it records what this product needs in order to show the behaviour,
+demo or fixture — it records what this product needs in order to show the behaviour,
 and credentials only ever live at a pointer, never in the notes.
 
 When the shipped example cannot reproduce the behaviour, build the smallest failing
@@ -240,7 +240,7 @@ saw. Your job is the comparison the individual agents could not do:
 - **De-duplicate across features.** One root cause surfacing in two reports is one
   item, not two. Say which finding it came from so it isn't lost.
 - **Record every re-rate.** A severity note that says "reported High → blocking:
-  defeats the feature's headline contract on a real venue shape" is what makes the
+  defeats the feature's headline contract on a real demo shape" is what makes the
   verdict trustworthy. A sideways move with no reason is worse than no rating.
 
 ```markdown
@@ -248,7 +248,7 @@ saw. Your job is the comparison the individual agents could not do:
 
 - **Date:** <yyyy-mm-dd> · **Run:** `runs/<stamp>` · **Head:** `<sha>`
 - **How these findings were produced:** <one sentence: N agents, one feature each,
-  venue, entry point. Name anything uncommitted that the reader won't find in the PR.>
+  demo, entry point. Name anything uncommitted that the reader won't find in the PR.>
 - **Report labels are not taken at face value.** <where you re-rated, and why>
 
 ## Verdict at a glance
