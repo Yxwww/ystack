@@ -4,7 +4,7 @@
     {
       "id": 1,
       "name": "plan-memory-column",
-      "prompt": "Here's my plan for adding a memory column to pf (apps/ports in my dotfiles). Review it and fix it up before I start implementing: {OUT}/plan.md",
+      "prompt": "Here's my plan for adding a memory column to pf (a small port-listing CLI). Review it and fix it up before I start implementing: {OUT}/plan.md",
       "expected_output": "Plan rewritten: RSS read folded into enrichEntries' existing ps call, column rendered via formatPortRow, e2e test demoted to unit tests in existing files.",
       "files": [
         "evals/files/plan-memory-column.md"
@@ -21,7 +21,7 @@
     {
       "id": 2,
       "name": "plan-class-counts",
-      "prompt": "Can you sanity-check this plan for pf (apps/ports) and tighten it up? {OUT}/plan.md",
+      "prompt": "Can you sanity-check this plan for pf (a small port-listing CLI) and tighten it up? {OUT}/plan.md",
       "expected_output": "Class counting folded into snapshot's existing per-entry loop and the TUI's cwdCount pass; stats.ts questioned; three tests merged.",
       "files": [
         "evals/files/plan-class-counts.md"
@@ -38,7 +38,7 @@
     {
       "id": 3,
       "name": "review-user-filter-diff",
-      "prompt": "Review the add-user-filter branch in skills/placement-review-workspace/fixtures/ports-repo against main.",
+      "prompt": "Review the add-user-filter branch in the local ports-repo fixture against main.",
       "expected_output": "Report only: isUserProcess duplicates classifyProcess, e2e test demoted to unit, index.ts flag handling kept.",
       "files": [],
       "expectations": [

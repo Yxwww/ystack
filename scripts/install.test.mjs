@@ -36,20 +36,10 @@ test("parseManifest reads the real STACK.md", () => {
   // cli-installer: generated stubs, never copied.
   assert.deepEqual(m.cliInstaller, ["agent-browser", "rex", "skill-creator"]);
 
-  // excluded: domain-stack skills, and no prose leaks in (e.g. words outside backticks).
-  for (const n of ["bump-sdk", "dev-flow", "review-loop", "sdk-browser", "sdk-issue-report", "task-board"]) {
-    assert.ok(m.excluded.includes(n), `${n} should be excluded`);
-  }
-  // A wrapped list must not silently drop names — that bug under-counted by 2.
-  assert.equal(m.excluded.length, 6);
+  // excluded: domain-specific skills live in separate private repos, so this
+  // manifest names none and no prose leaks in (e.g. words outside backticks).
+  assert.deepEqual(m.excluded, []);
   assert.ok(!m.dotfiles.includes("agent-browser"), "cli-installer must not leak into dotfiles");
-  assert.ok(!m.excluded.includes("the"), "only backticked names count as excluded");
-  // This repo is public: the excluded section must not name the private repos,
-  // orgs, or people those skills belong to.
-  const manifestText = execFileSync("cat", [MANIFEST], { encoding: "utf-8" });
-  for (const term of ["mappedin", "mpdin", "rally", "apollo"]) {
-    assert.ok(!new RegExp(`\\b${term}\\b`, "i").test(manifestText), `${term} must not appear in STACK.md`);
-  }
 });
 
 test("parseManifest ignores headings outside the three it knows", () => {

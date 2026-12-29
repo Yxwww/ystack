@@ -4,7 +4,7 @@ description: >-
   Brings the agent up to speed on a pull request it is resuming work on — reads
   the PR, its
   diff and the surrounding code it touches (opening changed files and their
-  callers to understand context, not just the hunks), the linked Jira ticket,
+  callers to understand context, not just the hunks), the linked issue ticket,
   any matching memory notes, local branch hygiene
   (uncommitted/unpushed/behind-base/stashes), and CI/review/merge state, then
   returns a tight status brief. Invoke-only: applies ONLY when the user
@@ -20,7 +20,7 @@ user wants the situational summary they'd build in their head, in seconds.
 
 **Prerequisites:** steps 1, 2, and 6 use the `gh` CLI (authenticated); if `gh` is
 unavailable, say so and ask the user to paste the PR number/URL rather than
-guessing. Step 3 needs a Jira tool; if none is available, skip it silently.
+guessing. Step 3 needs an issue-tracker tool; if none is available, skip it silently.
 
 **A number beats a branch name, every time.** If the user names the PR ("it's
 PR #190"), use that number for every `gh` call. Deriving the PR from the local
@@ -39,7 +39,7 @@ brief waiting on one flaky source.
 
 1. **Resolve the PR — by number, not by local branch name.** The local branch
    is the *least* reliable way to find the PR. Review worktrees are routinely
-   named after the PR (`pr-190/app-framework`) while tracking the PR's head
+   named after the PR (`pr-190/web-app`) while tracking the PR's head
    branch as upstream, so `gh pr view` on the checked-out branch name matches
    nothing and returns "no pull requests found" **for a PR that exists**. Do
    not report that as "no PR" — it is a resolution failure, not a fact.
@@ -47,9 +47,9 @@ brief waiting on one flaky source.
    Resolve in this order, stopping at the first hit:
    - **A PR number or URL the user gave** — trust it; that is the fix for
      everything below.
-   - **The workspace name** — `devs/workspaces/<subject>/*` where the subject
-     carries the number (`pr-190/`), plus its `workspace.toml` `purpose`.
-     `gh pr view 190` directly.
+   - **The workspace name** — a checkout folder named for the PR (`pr-190/`, or
+     workspace metadata whose `purpose` names it) gives the number directly.
+     `gh pr view 190` then.
    - **The upstream branch** — `git rev-parse --abbrev-ref @{u}`, then
      `gh pr list --head <branch> --state all`.
    - **The commit subjects** — `gh pr list --search '<a distinctive subject>'`.
@@ -63,7 +63,7 @@ brief waiting on one flaky source.
    things you tried, so the user can just hand you the number.
 
 Once the PR resolves, fan out the independent fetches in one tool block: `gh pr
-diff` (step 2's fetch), `jira_get_issue` (step 3), and `gh pr checks` (step 6).
+diff` (step 2's fetch), the tracker's issue call (step 3), and `gh pr checks` (step 6).
 Step 4's memory scan is already in context — zero cost. The serial parts are
 step 2's code-reading walk and the final brief.
 
@@ -86,7 +86,7 @@ step 2's code-reading walk and the final brief.
 3. **Pull the ticket, if any.** Extract a ticket id from the branch name, PR title,
    or body — match your tracker's key shape (`ABC-123`), however it is spelled.
    If found and a tracker tool is available
-   (`jira_get_issue` or equivalent), fetch it for the acceptance criteria and any
+   (the tracker's issue tool or equivalent), fetch it for the acceptance criteria and any
    status/comments. **Many PRs have no
    ticket** (the user's default is no-ticket); if none is present, skip this
    silently — do not invent an id or file one.

@@ -43,9 +43,9 @@ Authored here, under `skills/`. Restore = symlink into **every** agent config ho
 | `pr-catchup` | invoke-only `/pr-catchup` status brief for resuming a PR |
 | `pr-review-prep` | interactive architecture-anchored PR review prep: tracks per-repo mental model (known vs fog of war + drift), locates worktree & airdrops Rex shell, renders visual system map & UI evidence, audits design traps/invariants, and delivers a Reviewer Brief with reading order & `lan` trigger |
 | `simplify` | cleanup-only review: reuse, simplification, efficiency, altitude |
-| `code-review` | multi-axis review: Spec plus `design-review` in diff mode (Architecture: placement + repo standards; Local optimization: hot-path cost), plus an OpenSpec axis when the diff touches `openspec/` (`openspec validate --strict` + the repo's resolved schema and rules + scenario/task drift). Each axis writes its own report file under `<repo>/pr-review/<n>/axes/`; the coordinator writes the `README.md` index. **Shadows** the `skills` CLI copy from `mattpocock/skills` |
-| `design-review` | plan or diff, architecture + local optimization: fold each new unit (loop, state, layer, test) into its existing home, check documented standards, and name the cheaper hot path. Plan mode is nudged by the `ExitPlanMode` hook; both lenses are `code-review`'s Architecture and Local optimization axes. `references/perf-systems.md` holds the systems/perf pass |
-| `pr-dogfood` | a whole PR, end to end: learn it, run `code-review`, dogfood it live with screenshots, then write the record — house-format `.md` per subject plus a Markdown `explainer.md` |
+| `code-review` | multi-axis review: Spec plus `design-review` in diff mode (Architecture: placement + repo standards; Local optimization: hot-path cost), plus a minimal optional OpenSpec check (`openspec validate --strict` + scenario/task drift) when the diff touches `openspec/`. Each axis writes its own report file under `<repo>/pr-review/<n>/`; the coordinator writes the `README.md` index. **Shadows** the `skills` CLI copy from `mattpocock/skills` |
+| `design-review` | plan or diff, architecture + local optimization: fold each new unit (loop, state, layer, test) into its existing home, check documented standards, and name the cheaper hot path. Plan mode is nudged by the harness's plan-mode hook; both lenses are `code-review`'s Architecture and Local optimization axes. `references/perf-systems.md` holds the systems/perf pass |
+| `pr-dogfood` | a whole PR, end to end: learn it, run `code-review`, dogfood it live with screenshots, then write the record — repo-format `.md` per subject plus a Markdown `explainer.md` |
 | `flaky-ci` | CI-vs-local flake diagnosis; bounded local repro, then instrument CI |
 ### Shadows
 
@@ -113,14 +113,9 @@ dotfiles repo (`apps/ports`) and is unaffected either way.
 ## `excluded`
 
 Belongs to another stack. ystack neither installs nor links these — they are
-domain-specific and live in separate (private) repos that ystack does not name:
-
-- `bump-sdk`
-- `dev-flow`
-- `review-loop`
-- `sdk-browser`
-- `sdk-issue-report`
-- `task-board`
+domain-specific and live in separate private repos that ystack does not name.
+This repo's list is intentionally empty; if a tracked skill ever needs to be
+declared excluded, add it here as a backticked bullet name.
 
 ## Usage
 

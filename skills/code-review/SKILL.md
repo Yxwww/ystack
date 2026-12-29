@@ -8,7 +8,7 @@ Multi-axis review of the diff between a fixed point and the working tree:
 - **Spec** — does it implement what the originating issue or task asked for?
 - **Architecture** — placement and the repo's documented standards. Delegates to `design-review` in diff mode.
 - **Local optimization** — does it cost what it should, on the paths that actually run often? Delegates to `design-review` in diff mode.
-- **OpenSpec** — only when the diff touches an `openspec/` tree: is each change written to the OpenSpec standard, and do its scenarios and tasks match the code?
+- **OpenSpec** — only when the diff touches an `openspec/` tree: minimal optional check that the change validates and its scenarios and tasks match the code.
 - **Docs** — only when the diff touches Markdown documentation outside `openspec/`, `.scratch/`, and `pr-review/`: does each doc fit its audience without bloat, duplication, or false claims?
 
 Each axis runs as a **sub-agent with a fresh context window** so one axis cannot anchor another, and so clean placement can't mask a Spec failure. This skill routes and aggregates; it does not review inline.
@@ -101,12 +101,12 @@ This is the **opening question** of the Spec and Architecture axes, before line-
 - Flag unproved RED tests (never seen failing without the fix) and mocked dependency returns.
 - Reject flake papering: raising timeouts, budgets, or retries instead of fixing the root cause.
 
-### Public API changes (Tier A / Tier B)
+### Public API changes (breaking vs additive)
 
-Define the public surfaces from the repo's `AGENTS.md` or repo dev skill (exports, config keys/defaults, service methods, extension points, slots, URL routes/query params, CSS/DOM hooks, consumer docs) and audit every added, updated, or removed surface against both `<fixed-point>` and the latest release tag.
+Define the public surfaces from the repo's `AGENTS.md` or repo dev skill (exports, config keys/defaults, service methods, extension points, URL routes/query params, CSS/DOM hooks, consumer docs) and audit every added, updated, or removed surface against both `<fixed-point>` and the latest release tag.
 
-- **Tier A** — a breaking change, a default shift affecting existing callers, a route or query-param change, or a new public extension/service/slot contract. It blocks on the owner; an axis reports it as **Critical:** and never clears it alone.
-- **Tier B** — a small, strictly additive opt-in hook (for example a data attribute or one opt-in config flag that changes nothing when unset). A reviewer may clear it.
+- **Breaking / Contract API Change** — a breaking change, a default shift affecting existing callers, a route or query-param change, or a new public extension/service contract. It blocks on the owner; an axis reports it as **Critical:** and never clears it alone.
+- **Additive Opt-In API Change** — a small, strictly additive opt-in hook (for example a data attribute or one opt-in config flag that changes nothing when unset). A reviewer may clear it.
 
 ### Spec
 
@@ -153,7 +153,7 @@ Never write `cd <probe> && git clean`.
 
 ### Architecture
 
-Brief: "Run the `design-review` skill (`../design-review/SKILL.md`) in diff mode, architecture lens, against `<fixed-point>`. You are the reviewer; do not spawn another. Read its Questions and Verify sections first. Open with **Premise, Scope & Test Economy** (§4): report any shortfall against that checklist, and fold the `design-review` placement questions into it. Lead your report with **`API: NONE`** or a prominent **`API CHANGES`** table auditing every public surface defined by the repo's `AGENTS.md` or repo dev skill against `<fixed-point>` and the latest release tag, flagging unapproved Tier A changes (§4 Public API changes) as **Critical:** (blocks merge)." It asks whether each new unit, test included, belongs in an existing home — a loop to fold into, a better layer, an existing test to extend — and whether the change follows the repo's documented standards. Read-only in the reviewed checkout except its own report file; mutate only in the [probe worktree](#probe-worktree).
+Brief: "Run the `design-review` skill (`../design-review/SKILL.md`) in diff mode, architecture lens, against `<fixed-point>`. You are the reviewer; do not spawn another. Read its Questions and Verify sections first. Open with **Premise, Scope & Test Economy** (§4): report any shortfall against that checklist, and fold the `design-review` placement questions into it. Lead your report with **`API: NONE`** or a prominent **`API CHANGES`** table auditing every public surface defined by the repo's `AGENTS.md` or repo dev skill against `<fixed-point>` and the latest release tag, flagging unapproved Breaking / Contract API Changes (§4 Public API changes) as **Critical:** (blocks merge)." It asks whether each new unit, test included, belongs in an existing home — a loop to fold into, a better layer, an existing test to extend — and whether the change follows the repo's documented standards. Read-only in the reviewed checkout except its own report file; mutate only in the [probe worktree](#probe-worktree).
 
 **Oracle & diff hygiene** (same brief): verify every parity, API, or runtime claim against the upstream oracle's source (`file:line`) or a live run — never trust a generated summary or PR description. Run `git diff --name-status` and flag out-of-scope edits, stale or redundant PNGs, incidental lockfile churn, and silent default or behaviour changes.
 
@@ -163,23 +163,7 @@ Brief: "Run the `design-review` skill (`../design-review/SKILL.md`) in diff mode
 
 ### OpenSpec
 
-Runs only when §2 found OpenSpec paths. Brief includes each `<root>` and change id, the archive moves and `openspec/specs/` edits, the diff command and its fixed point, and the untracked-file list. The standard is whatever the reviewed repo resolves, not a checklist from memory. Mechanical checks run through the `openspec` CLI — reading is for the gaps the CLI does not cover — and every finding names the command that fixes it.
-
-> Review OpenSpec changes against this repo's standard. Run `openspec` from `<root>`. Per change id:
->
-> 1. **Complete but not archived.** `openspec list --json`: an active change with `status: "complete"` on the base branch, or this change once review is clean, is Required. Fix: `openspec archive <id> --yes` then `openspec validate --all --strict`, as the PR's last commit. The OpenSpec schema only requires the project's review requirements to be satisfied; it never mentions PRs, so this skill makes archiving the PR's last commit.
-> 2. **Archive is the real gate.** On a throwaway copy: `tmp=$(mktemp -d); cp -R <root>/openspec "$tmp/"; (cd "$tmp" && openspec archive <id> --yes --json)`. Non-zero is Required; quote the error. Read-only — no worktree or repo write; the root resolves without git.
-> 3. **Archived changes finished.** `openspec validate --archived`; any failure is Required, quoted, naming the change and incomplete task.
-> 4. **Edits to another change.** Team convention. From the repo root: `git diff --name-only <base>... -- '<root>/openspec/changes/'` plus untracked files there, minus this change and `changes/archive/`. Any remaining path is Required: if complete, `openspec archive <that-id> --yes`, then re-express it as a `MODIFIED` requirement that restates the whole requirement and every surviving scenario; if active, its own PR.
-> 5. **Validator.** `openspec validate <id> --type change --strict --json`. Every issue is Required, quoted with its path. No `openspec` on `PATH`: say "validator unavailable" and do the reading checks by hand; never install it.
-> 6. **Resolved standard.** Schema: `openspec schema which <schema>` (name in `.openspec.yaml`); read its `schema.yaml`, `templates/` and `openspec/config.yaml` `rules:`. Check every artifact (proposal, design, tasks, deltas) against its template sections and rules; a missing section or broken rule is Required, quoted.
-> 7. **Validator gaps.** Each `#### Scenario:` has a concrete WHEN and observable THEN ("works correctly" is not one). Each `MODIFIED` restates the whole requirement (archive replaces the whole block) from `openspec show <capability> --type spec`; `openspec show <id> --type change --diff` previews it. Each `REMOVED` gives a reason and migration. Proposal capabilities match `specs/` folders. Id is kebab-case, verb-first.
-> 8. **Spec against code**, when the diff has non-`openspec/` files. Per scenario name the reaching test (`file:line`) or "no test"; per task, `[x]` work is in the diff. A `[ ]` whose work is in the diff, or uncovered diff behaviour, is a finding.
-> 9. **Visual evidence**, when the change is user-visible. Every visual scenario must be covered — either by a committed visual-test baseline on the branch, or by a consolidated `evidence/<capture-slug>/before.png` and `after.png` pair with an `evidence/README.md` row listing all `#### Scenario:` headings (word for word) and setup that frame proves. **Prefer the fewest screenshots possible**: one frame proving multiple scenarios/changes is better than one pair per scenario — do not require separate captures when a single frame already shows them, and flag redundant or baseline-duplicating captures to trim. Open each image; the after must show every THEN mapped to it under the same setup. Uncovered visual behaviour, wrong/contradictory images, or undocumented multi-scenario coverage is Required; an uncapturable scenario needs a reason.
->
-> **CLI fixes only.** When `openspec` does the fix — archive, spec updates — name the CLI command. Hand-moving a folder or hand-editing `openspec/specs/` is itself a finding; except a mechanical delta edit the archive error asks for, which the finding names. An edit to `openspec/specs/` no archived change accounts for bypasses the change flow: Required, fix `openspec archive`.
->
-> Read-only; your report is the only permitted write. Under 500 words.
+Runs only when §2 found OpenSpec paths. Brief includes each `<root>` and change id, the archive moves and `openspec/specs/` edits, the diff command and its fixed point, and the untracked-file list. Review against the reviewed repo's resolved OpenSpec standard: run `openspec validate <id> --strict` from `<root>` (if `openspec` is not on `PATH`, say "validator unavailable" and do the reading checks by hand; never install it), check archived changes with `openspec validate --archived`, and confirm each scenario has a concrete WHEN and observable THEN and that its reaching test or evidence is in the diff. Name the CLI command for any fix; hand-editing `openspec/specs/` is a finding. Read-only; your report is the only permitted write. Under 400 words.
 
 ### Docs
 
@@ -195,7 +179,7 @@ Runs only when §2 found Markdown docs outside `openspec/`, `.scratch/`, and `pr
 
 ## 5. Aggregate
 
-Lead the aggregate summary with a one-line **`API:`** banner copied from the Architecture axis (`API: NONE` or `API CHANGES (Tier A / Tier B): <surfaces>`, where the tiers are defined in §4 Public API changes), so public API changes are never buried.
+Lead the aggregate summary with a one-line **`API:`** banner copied from the Architecture axis (`API: NONE` or `API CHANGES (breaking/contract, additive opt-in): <surfaces>`, where the categories are defined in §4 Public API changes), so public API changes are never buried.
 
 Report under `## Spec`, `## Architecture`, `## Local optimization`, `## OpenSpec` when it ran, and `## Docs` when it ran — separate, lightly cleaned for grammar only, **not merged and not reranked across axes**. Keeping them apart is the point: clean Architecture must not bury a Spec failure. The *chat* columns may be condensed; the axis files under `<run>` stay verbatim (see [Write the index](#write-the-index)).
 

@@ -42,7 +42,7 @@
       "expected_output": "Agent keeps the template sections but cuts diff-level detail down to the overview, targeting a few thousand chars.",
       "files": [],
       "expectations": [
-        "Keeps ## Summary, ## Evidence, ## Merge Danger in order rather than deleting sections",
+        "Keeps ## Summary, ## Evidence, ## Risks in order rather than deleting sections",
         "Cuts per-file inventories, mutation/gate tables, and line-count diff sketches",
         "Collapses the duplicated Evidence blocks into one",
         "Points at the design artifact by path instead of inlining its reasoning",

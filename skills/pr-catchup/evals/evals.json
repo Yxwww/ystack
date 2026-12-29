@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "/pr-catchup",
-      "expected_output": "Agent reads the current branch's PR (diff + surrounding code), pulls the linked Jira ticket if present, checks local hygiene and CI/review state, and returns a tight status brief leading with the answer.",
+      "expected_output": "Agent reads the current branch's PR (diff + surrounding code), pulls the linked ticket if present, checks local hygiene and CI/review state, and returns a tight status brief leading with the answer.",
       "files": [],
       "expectations": [
         "Resolves the PR for the current branch",
@@ -32,7 +32,7 @@
       "expectations": [
         "States the gh CLI is unavailable rather than silently failing",
         "Asks the user for a PR number/URL instead of guessing",
-        "Does not invent a PR number or a Jira id",
+        "Does not invent a PR number or a ticket id",
         "Degrades gracefully with a one-clause note instead of blocking"
       ]
     }

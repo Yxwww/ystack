@@ -34,7 +34,7 @@ run locally → green → bump timeout → push → still flaky → add retry �
 
 Every lap of that loop costs a full CI round-trip and leaves the test suite strictly worse.
 
-## Phase 1 — Bounded local repro
+## Step 1 — Bounded local repro
 
 Cheap, and sometimes it works. Timebox it hard.
 
@@ -49,7 +49,7 @@ Cheap, and sometimes it works. Timebox it hard.
   at ordering.
 - **Vary the axis you suspect**: with/without `--parallel`, with low `--maxWorkers`, under
   CPU load (for browser idle-callback races, CDP `Emulation.setCPUThrottlingRate`), with a
-  clean cache, or by delaying *only* an external CDN/tile host (`context.route('https://cdn…/**')`
+  clean cache, or by delaying *only* an external CDN/asset host (`context.route('https://cdn…/**')`
   — never throttle `localhost`, which breaks dev-server module graphs).
 
 **Budget: 2–3 distinct attempts, each with a stated hypothesis.** Distinct means the
@@ -57,9 +57,9 @@ hypothesis changed the command. Re-running the same green command is not an atte
 
 Stop immediately if you catch yourself about to raise a timeout, add a retry, add a
 `sleep`, or widen an assertion tolerance. That is the signal that you have run out of
-hypotheses — go to Phase 2.
+hypotheses — go to Step 2.
 
-## Phase 2 — Stop and confirm (required)
+## Step 2 — Stop and confirm (required)
 
 Do not push instrumentation without asking. Report and wait:
 
@@ -71,7 +71,7 @@ Do not push instrumentation without asking. Report and wait:
 Then ask the user for the go-ahead. Instrumented pushes are visible side effects on shared
 branches — the user may prefer a scratch branch, a draft PR, or a different approach.
 
-## Phase 3 — Instrument for CI
+## Step 3 — Instrument for CI
 
 Goal: the next CI failure explains itself. Instrument the **boundary**, dump the
 **environment**, and make output survive failure.
@@ -108,7 +108,7 @@ Goal: the next CI failure explains itself. Instrument the **boundary**, dump the
 it, push, read. Resist adding everything at once — you cannot attribute a result to a probe
 you did not isolate.
 
-## Phase 4 — Round-trip cost is the whole game
+## Step 4 — Round-trip cost is the whole game
 
 The loop is only as fast as the CI round-trip. Cut it deliberately:
 
@@ -123,7 +123,7 @@ The loop is only as fast as the CI round-trip. Cut it deliberately:
   *what* differs. Do not build this before you have a hypothesis; that is the same
   guessing loop in disguise.
 
-## Phase 5 — Exit criterion
+## Step 5 — Exit criterion
 
 You are done when you can state a **causal chain**: *this input, in this environment, under
 this ordering/timing, produces that observed failure in the CI log,* and the fix addresses
@@ -148,7 +148,7 @@ Then, and only then, apply the fix.
 | Environment drift | works on one runner class, not another | the environment dump above, diffed against a known-good run |
 | Network / external | intermittent timeouts, not reproducible offline | mock/real boundary; log the request, retry count, and actual latency |
 | Wall-clock budget | close to a timeout, varies with machine | elapsed ms vs. the configured limit; is the test flaky or genuinely slow? |
-| Visual / async render | bimodal or multi-modal `%` diff across runs/retries (not continuous AA jitter); green runs hide attempt-1 fails when retries overwrite `<name>-actual.png` | histogram per-attempt diff `%` across CI logs (including retries in green runs); preserve prior-attempt diff triplets via copy-aside rotation; inspect the diff mask between failing & passing CI frames (whole missing elements like basemap tiles or outline strokes = readiness race, not tolerance) |
+| Visual / async render | bimodal or multi-modal `%` diff across runs/retries (not continuous AA jitter); green runs hide attempt-1 fails when retries overwrite `<name>-actual.png` | histogram per-attempt diff `%` across CI logs (including retries in green runs); preserve prior-attempt diff triplets via copy-aside rotation; inspect the diff mask between failing & passing CI frames (whole missing elements like image assets or border strokes = readiness race, not tolerance) |
 
 ## Allowed fixes vs. the forbidden ones
 

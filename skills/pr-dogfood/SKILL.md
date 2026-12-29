@@ -5,11 +5,11 @@ description: "Understand a pull request, then prove it works: read the change un
 
 # pr-dogfood
 
-Four phases, one record. The order is the process — do not skip to the review
+Four stages, one record. The order is the process — do not skip to the review
 before you understand the change, and do not write the explainer before the
 dogfood, because the explainer is where the dogfood's surprises land.
 
-| Phase | Question | Output |
+| Stage | Question | Output |
 |---|---|---|
 | 1. Learn | What does this change actually do? | prose in chat, then `README.md` |
 | 2. Review | Is it right, and does it fit? | `axes/*.md` via the `code-review` skill |
@@ -44,7 +44,7 @@ That last one is the highest-value reading you will do. A PR's "known gaps" sect
 is where its author was most honest, and it is where most of your review findings
 will live once you check whether the gap is documented everywhere it needs to be.
 
-Do not start phase 2 until you can answer "what breaks if this is reverted?" without
+Do not start stage 2 until you can answer "what breaks if this is reverted?" without
 looking.
 
 ## 2. Review
@@ -56,8 +56,8 @@ cannot see this conversation, and without a probe dir an axis mutates the review
 checkout, while without a base SHA it may diff against the wrong ref.
 
 That skill writes `<run>/axes/*.md` and `<run>/README.md`. `pr-dogfood` uses the
-same run directory (see [Where the record goes](#where-the-record-goes)), so phase 2
-and phase 3 accumulate into one place.
+same run directory (see [Where the record goes](#where-the-record-goes)), so stage 2
+and stage 3 accumulate into one place.
 
 Add one instruction to the axes for this workflow:
 
@@ -83,8 +83,8 @@ example, use the real demo, and report what happened.
 ### Split the PR into features and fan out
 
 One agent for the whole PR produces one shallow report. **Split the change into the
-features a user would name** — "live navigation", "entity picker", "portal
-transparency" — and give each its own agent and its own report. Seven parallel agents
+features a user would name** — "search suggestions", "filter panel", "form
+validation" — and give each its own agent and its own report. Seven parallel agents
 each going deep on one feature beat one agent skimming all seven, and the split is
 what makes each report readable on its own.
 
@@ -106,7 +106,7 @@ which turned timing-sensitive tests into false flakes — if load is already hig
 
 **Bound the wait.** Give each agent ~15 minutes. Past that, check whether it is still
 working or dead: re-run once if dead, and if it still yields nothing, record the
-feature as `not completed — <why>` in the aggregate and its report slot. Never wait
+feature as `not completed — <why>` in the aggregate and its report section. Never wait
 silently, and never let a missing report read as a pass.
 
 ### Fixture notes and repro
@@ -168,7 +168,7 @@ it, then `git worktree remove --force <base-dir>`. Do it after the feature agent
 finish,
 and leave the head dev server running and untouched. Save both
 as `<run>/dogfood/<feature>/before-01-<what>.png` and `after-01-<what>.png`, and cite
-the pair from the feature report and phase 4. If the PR has no visual change, skip
+the pair from the feature report and stage 4. If the PR has no visual change, skip
 this and say so in one line in the explainer; a manufactured comparison is worse than
 none.
 
@@ -293,7 +293,7 @@ Sections, in this order. The order is the argument, not a template to pad:
 
 1. **Overview** — in two sentences, what this is, with the head SHA named so the
    reader knows what they are looking at. Then the problem: the concrete annoyance,
-   not the abstraction. "Every space on a floor looked identical" beats "lacked
+   not the abstraction. "Every result row looked identical" beats "lacked
    per-instance granularity". Then the idea — the one decision the rest follows from,
    with its rule stated as arithmetic or a short pseudo-line. If the rule is a
    formula, show the formula.
@@ -304,8 +304,8 @@ Sections, in this order. The order is the argument, not a template to pad:
    Show the before, the after, and the delta.
 4. **Before / after** — the paired screenshots, with relative image paths and captions
    that say what to look at and what the numbers are:
-   `![stacked floors, before](dogfood/stacked-floors/before-01-stacked.png)` and
-   `![stacked floors, after](dogfood/stacked-floors/after-01-stacked.png)`. A pair goes
+   `![filter panel, before](dogfood/filter-panel/before-01-filter.png)` and
+   `![filter panel, after](dogfood/filter-panel/after-01-filter.png)`. A pair goes
    in a two-column Markdown table, one column per side, because the comparison is the
    content. If the PR has no visual change, say so in one line instead of a figure.
 5. **What it deliberately does not do** — the known gap, named, with where the design
@@ -318,7 +318,7 @@ State at the top of the file how it was produced, including what you could not r
 
 ## Where the record goes
 
-One `<root>` per change, resolved once and reused by every phase:
+One `<root>` per change, resolved once and reused by every stage:
 
 | Situation | `<root>` |
 |---|---|
@@ -371,15 +371,15 @@ Each run directory is self-contained:
 └── runs/
     └── 2026-11-26-0822-87c7c7a/
         ├── README.md        this run: verdict, one line per subject, links
-        ├── axes/            from phase 2, written by each axis itself
+        ├── axes/            from stage 2, written by each axis itself
         │   └── {spec,architecture,local-optimization}.md
         ├── dogfood/
         │   ├── README.md      the aggregate: verdict, severity re-rates  (coordinator)
         │   ├── <feature>.md   one per feature, written by its own agent
-        │   └── <feature>/     numbered screenshots: 01-place-dot.png, 02-walking.png, …
+        │   └── <feature>/     numbered screenshots: 01-open-panel.png, 02-filtered.png, …
         ├── evidence/          frames that are not part of a feature walkthrough
-        │   └── *.png          (phase-2 axis evidence, or a figure the explainer cites)
-        └── explainer.md     from phase 4
+        │   └── *.png          (stage-2 axis evidence, or a figure the explainer cites)
+        └── explainer.md     from stage 4
 ```
 
 Start by creating the run directory and resolving its absolute path — pass that to
@@ -414,10 +414,10 @@ row is the caller's reservation for this run.
 links within the run. It is an index, not a second copy — if a finding appears in
 both it and a subject file, they will disagree eventually.
 
-## House format for the .md reports
+## Record format for the .md reports
 
 The subject files are the durable record, so match the shape they already have in
-this org — a header block of facts, then prose that argues, then the evidence:
+this repo — a header block of facts, then prose that argues, then the evidence:
 
 ```markdown
 # PR #<n> review — <the claim, as a sentence>

@@ -12,10 +12,10 @@ Check whether `ORCA_CHAT_SCRATCH_DIR` is set and writable:
   `$ORCA_CHAT_SCRATCH_DIR` with a fresh filename (`pr-<num>-overview-<4hex>.html`,
   under 512 KB), then embed it on its own line in the brief:
   ```
-  ::orca-visual{file="pr-<num>-overview-<4hex>.html" title="PR #<num> — Architecture & Overview"}
+  ::orca-visual{file="pr-<num>-overview-<4hex>.html" title="PR #<num> — System & Overview"}
   ```
 - **Unset (plain terminal / standalone CLI):**
-  - Embed a compact ASCII Architecture & Fog-of-War Map directly in Section 1 of the
+  - Embed a compact ASCII System & Fog-of-War Map directly in Section 1 of the
     Markdown brief (≤18 lines, ≤76 columns wide so it never wraps).
   - If the user replies `visual`, write the same self-contained HTML file to
     `/tmp/pr-review-<repo>-<num>.html` and open it with `open` (macOS) / `xdg-open`.
@@ -44,7 +44,7 @@ Respect Orca's inline-visual host rules:
 
 Keep the page crisp, dense, and scannable — one glance should orient the reviewer.
 
-### Band A — Architecture & Fog-of-War Map (inline SVG)
+### Band A — System & Fog-of-War Map (inline SVG)
 
 Show **4–9 subsystem nodes** zoomed around the PR: every touched subsystem, its nearest
 known **anchor**(s), and immediate upstream callers / downstream dependencies. Do not
@@ -115,10 +115,10 @@ Section 1 of the brief:
 - Edges: `──▶` unchanged seam, `══▶` new/modified seam.
 - Keep ≤18 lines and ≤76 columns wide.
 
-## 5. Architecture Map Overview Visual (for `map` command)
+## 5. Architecture Overview Visual (for `map` command)
 
-When the user asks to see their repo architecture map (`map` / "show my architecture
-map"), render a clean visual dashboard (inline HTML in Orca, Markdown summary table in
+When the user asks to see their repo architecture model (`map` / "show my architecture
+model"), render a clean visual dashboard (inline HTML in Orca, Markdown summary table in
 terminal):
 - **Coverage bar**: counts of `solid` / `familiar` / `drifted` / `glanced` / known
   unexplored areas.

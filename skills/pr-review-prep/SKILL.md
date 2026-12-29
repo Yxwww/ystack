@@ -4,7 +4,7 @@ description: >-
   Interactive human PR review prep anchored to the reviewer's per-repo
   architecture mental model. Use when the user wants to review a PR ("review
   #X", "next one in the chain"), onboard into unfamiliar code touched by a PR,
-  or inspect/update their architecture map ("show my architecture map",
+  or inspect/update their architecture model ("show my architecture model",
   "explain an area", "mark an area known"). Not for diff-only automated review
   (use code-review) or live browser dogfooding/proof reports (use pr-dogfood).
 compatibility: >-
@@ -25,7 +25,7 @@ persistent LAN preview for the PR's demo/app, renders a visual system overview
 and UI evidence, audits design traps and repo invariants, and delivers a scannable
 Reviewer Brief with a guided reading order.
 
-If the user asks to inspect or edit their map without a PR (`show my architecture map`,
+If the user asks to inspect or edit their model without a PR (`show my architecture model`,
 `mark <area> ...`, `explain <area>`), read [`references/mental-model.md`](references/mental-model.md)
 and jump straight to [On-demand follow-ups](#6-on-demand-follow-ups).
 
@@ -49,7 +49,7 @@ Run these together before writing anything:
    - If no worktree exists, note it in one line and offer to check it out (ask before
      creating a worktree).
 3. **Load the Architecture Mental Model:** read [`references/mental-model.md`](references/mental-model.md)
-   and load the repo's map file (cold-start seeding it in the same turn if absent).
+   and load the repo's mental-model file (cold-start seeding it in the same turn if absent).
    Classify every subsystem the PR touches:
    - **Known (`solid` / `familiar`)** — run the drift check against `last_sha`. If
      structural commits landed since the last visit, mark it **`drifted`** and prepare
@@ -71,9 +71,9 @@ Run these together before writing anything:
    - **Wire gitignored local dev config/auth & repro overrides:** check whether the
      worktree already has the local config/auth file the app needs (path and format
      named in the repo's `AGENTS.md` or repo dev skill, e.g. a gitignored dev config or
-     `.env.local`). If missing, copy the matching gitignored config from a sibling or
-     reference workspace, and if reproducing or verifying the PR requires minimal test
-     overrides that aren't on `master` yet (e.g. a few locale override strings the
+     `.env.local`). If missing, copy the matching gitignored config from a sibling
+     checkout, and if reproducing or verifying the PR requires minimal test
+     overrides that aren't on `master` yet (e.g. a few runtime override values the
      PR's evidence harness used), add them in that gitignored dev config so the
      change is actually visible live. Verify with `git check-ignore` and
      `git status` that the working tree stays clean, and never commit credentials.
@@ -88,11 +88,10 @@ Run these together before writing anything:
      Rex is unavailable.)
    - **Verify it actually works & capture a 2-step click-path before reporting:**
      1. Confirm the server responds `200 OK` on the LAN IP (`http://<lan-ip>:<port>/`)
-        and that any local config script (e.g. the app's injected runtime config
-        endpoint) returns its real content type (`text/javascript`, not an SPA HTML
-        fallback).
+        and that any local config script (e.g. a runtime-config endpoint) returns
+        its real content type (`text/javascript`, not an SPA HTML fallback).
      2. Run a quick headless smoke load against the target URL (including the PR's
-        relevant route/query params, e.g. `#/?lang=pt`) with `agent-browser` (one
+        relevant route/query params, e.g. `?<param>=<value>`) with `agent-browser` (one
         session, closed cleanly afterward) to confirm the target demo/app actually loads
         and renders with zero auth failures, page errors, or fatal console errors. Fix
         any config/boot issue before handing the URL to the reviewer, and note the
@@ -111,18 +110,19 @@ Check all eight before writing the brief so red flags surface on turn 1:
    updated, or removed** public API surface against **both `baseRefName` and the
    latest published release tag** (`git tag --sort=-creatordate | head -n 1`). The
    repo's `AGENTS.md` or repo dev skill defines which public surfaces to audit
-   (exports, config keys/defaults, service methods, extension points, slots, URL
-   routes & query params, CSS/DOM hooks, and consumer doc contracts). **Tier A** /
-   **Tier B** are defined in [`../code-review/SKILL.md`](../code-review/SKILL.md)
-   (`Public API changes`); if the repo defines its own tier labels, follow the repo.
+   (exports, config keys/defaults, service methods, extension points, URL
+   routes & query params, CSS/DOM hooks, and consumer doc contracts).
+   **Breaking / Contract API Change** and **Additive Opt-In API Change** are
+   defined in [`../code-review/SKILL.md`](../code-review/SKILL.md)
+   (`Public API changes`); if the repo defines its own terms, follow the repo.
    Flag options inferable from runtime/domain data with zero
    config, overlapping/duplicate option names, silent default changes affecting
-   existing consumers, unapproved **Tier A** API changes, and any API change that
+   existing consumers, unapproved **breaking / contract** API changes, and any API change that
    isn't clearly warranted.
 2. **State & caching lifetime** — Flag module-level mutable stores, singletons, or
    `Map`/`WeakMap` caches that outlive an app/instance when an owning instance service
    exists.
-3. **Ownership, coupling & reference-app parity** — Check module/plugin boundaries:
+3. **Ownership, coupling & reference-app parity** — Check module/package boundaries:
    flag circular imports, extension points used merely to pass a callback, or feature
    logic leaked into shared core modules. When a PR introduces a new URL contract,
    browser-API write (e.g. `history.replaceState`), or edge-case fallback, check
@@ -184,7 +184,7 @@ mention as a clickable Markdown link with its full URL.
 **[repo#<num>](<url>)** — `<title>` (`<headRefName>` → `<baseRefName>`, `<head7>`, <Draft|Ready>)
 **Rex:** <added window / created session> `<label>` in `<worktree-path>` (<clean|dirty>)
 **Preview:** `http://localhost:<port>/<path-or-query>` · LAN `http://<lan-ip>:<port>/<path-or-query>` (`<target-demo>`, verified live in Rex tab `<tab>`) *(omit if non-UI or no checkout)*
-**Map:** Known: `<areas or none>` · Fog of war: `<areas or none>` · Drifted: `<areas or none>` · **API:** `<None | +N added / ~N updated / -N removed>` *(omit Drifted if none; note if freshly seeded)*
+**Model:** Known: `<areas or none>` · Fog of war: `<areas or none>` · Drifted: `<areas or none>` · **API:** `<None | +N added / ~N updated / -N removed>` *(omit Drifted if none; note if freshly seeded)*
 
 <::orca-visual{file="..." title="..."} when in Orca, or compact ASCII system diagram in terminal>
 
@@ -245,7 +245,7 @@ Follow [`references/mental-model.md`](references/mental-model.md) for update rul
 - **`explain <area>` / "zoom into <area>":** give a focused architectural primer on a
   fog-of-war subsystem (responsibility, lifecycle, key files, invariants, gotchas,
   and a visual diagram bridged from known anchors), then offer to mark it `familiar`.
-- **`map` / "show my architecture map":** render a visual coverage overview of the
+- **`map` / "show my architecture model":** render a visual coverage overview of the
   repo's tracked subsystems (`solid`, `familiar`, `drifted`, `glanced`, `fog of war`),
   recorded invariants, and open questions.
 - **`mark <area> <solid|familiar|glanced|fuzzy>` / `update map`:** adjust familiarity
