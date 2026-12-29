@@ -6,9 +6,34 @@ separate stacks, pinned to a product; this one is not.
 **A skill has exactly one origin. ystack never copies what another tool owns.**
 This file is the machine-readable source of truth — `install.mjs` parses it.
 
+## Link targets
+
+An agent only loads skills from **its own** config directory. ystack therefore links
+each `origin: dotfiles` skill into all of them, not just `~/.agents/skills/`.
+
+| Target | Default dir | Override |
+|---|---|---|
+| `agents` | `~/.agents/skills/` | `AGENTS_HOME` |
+| `claude` | `$CLAUDE_CONFIG_DIR/skills/` | `CLAUDE_CONFIG_DIR` |
+| `pi` | `$PI_CODING_AGENT_DIR/skills/` (`~/.pi/agent`) | `PI_CODING_AGENT_DIR` |
+
+No path is hardcoded: each row's home is resolved from the variable, falling back to
+the default. `pi` also reads `~/.agents/skills/` natively; Claude Code does not, which
+is why the fan-out exists.
+
+- **Absent target** (agent not installed) — `link` skips it and does not create the
+directory; `doctor` notes it as absent on stdout but does not treat it as drift.
+- **Real directory at a target** — `link` refuses to replace it (`SKIP`), because the
+skills CLI or a manual install owns it. `doctor` reports which agent is shadowed.
+- **Chained link** — a target link resolving through another target to this repo counts
+as `ok`; comparison is by `realpath`, not by literal link text.
+
+`AGENT_SKILLS_DIR` collapses the whole set to one directory (used by the tests).
+`AGENT_SKILLS_TARGETS=claude,pi` restricts the set by id.
+
 ## `origin: dotfiles`
 
-Authored here, under `skills/`. Restore = symlink into `~/.agents/skills/`.
+Authored here, under `skills/`. Restore = symlink into **every** agent config home.
 `install.mjs link` owns that loop; `install.sh` is the one entry point.
 
 | Skill | Purpose |
@@ -16,9 +41,11 @@ Authored here, under `skills/`. Restore = symlink into `~/.agents/skills/`.
 | `pre-commit` | before `git commit`; captures the *why*. Must use sentinel `/tmp/pi-pre-commit-active` — matches `git-workflow-gates.ts` |
 | `pre-push` | *post*-push PR body sync. Triggered by the extension's nudge, not a skill trigger |
 | `pr-catchup` | invoke-only `/pr-catchup` status brief for resuming a PR |
-| `ship` | simplify → review-fix rounds → commit → push. Runs under `/tmp/pi-ship-active`; that path **must** match the extension |
+| `pr-review-prep` | interactive architecture-anchored PR review prep: tracks per-repo mental model (known vs fog of war + drift), locates worktree & airdrops Rex shell, renders visual system map & UI evidence, audits design traps/invariants, and delivers a Reviewer Brief with reading order & `lan` trigger |
 | `simplify` | cleanup-only review: reuse, simplification, efficiency, altitude |
-| `code-review` | three-axis review: Standards / Spec / Perf. The Perf axis delegates to its `references/perf-systems.md` for a five-axis systems pass (memory, layout, cpu, gpu, io). **Shadows** the `skills` CLI copy from `mattpocock/skills` |
+| `code-review` | multi-axis review: Spec plus `design-review` in diff mode (Architecture: placement + repo standards; Local optimization: hot-path cost), plus a minimal optional OpenSpec check (`openspec validate --strict` + scenario/task drift) when the diff touches `openspec/`. Each axis writes its own report file under `<repo>/pr-review/<n>/`; the coordinator writes the `README.md` index. **Shadows** the `skills` CLI copy from `mattpocock/skills` |
+| `design-review` | plan or diff, architecture + local optimization: fold each new unit (loop, state, layer, test) into its existing home, check documented standards, and name the cheaper hot path. Plan mode is nudged by the harness's plan-mode hook; both lenses are `code-review`'s Architecture and Local optimization axes. `references/perf-systems.md` holds the systems/perf pass |
+| `pr-dogfood` | a whole PR, end to end: learn it, run `code-review`, dogfood it live with screenshots, then write the record — repo-format `.md` per subject plus a Markdown `explainer.md` |
 | `flaky-ci` | CI-vs-local flake diagnosis; bounded local repro, then instrument CI |
 ### Shadows
 
@@ -59,6 +86,10 @@ silent otherwise (the link dangles and the skill just stops loading).
 | `rex` | Rex app (`com.superlogical.rex`) | `rex skill setup` |
 | `skill-creator` | Claude Code plugin: `claude plugin install skill-creator@claude-plugins-official` | `ln -snf ~/.claude/plugins/cache/claude-plugins-official/skill-creator/*/skills/skill-creator ~/.agents/skills/skill-creator` |
 
+cli-installer skills are checked against the `agents` target regardless of
+`AGENT_SKILLS_TARGETS` (`AGENT_SKILLS_DIR` still overrides it); they are
+not fanned out, because each one is a stub pointing at its own tool's cache.
+
 All three stubs say so themselves: `agent-browser` points at `agent-browser skills get core`,
 `rex` at `rex __internal skill`. Backing any of them up would freeze a stale pointer.
 
@@ -82,14 +113,9 @@ dotfiles repo (`apps/ports`) and is unaffected either way.
 ## `excluded`
 
 Belongs to another stack. ystack neither installs nor links these — they are
-domain-specific and live in separate (private) repos that ystack does not name:
-
-- `bump-sdk`
-- `dev-flow`
-- `review-loop`
-- `sdk-browser`
-- `sdk-issue-report`
-- `task-board`
+domain-specific and live in separate private repos that ystack does not name.
+This repo's list is intentionally empty; if a tracked skill ever needs to be
+declared excluded, add it here as a backticked bullet name.
 
 ## Usage
 

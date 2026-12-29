@@ -24,7 +24,7 @@ what an agent is actually asked; run the matching command.
 ## Is this repo already serving something?
 
 `gitRoot` is the field that answers this. Do **not** compare `cwd` — for a
-monorepo it is the leaf package (`app-framework`, `sdks/my-sdk`), so it will not
+monorepo it is the leaf package (`packages/web`, `packages/api`), so it will not
 equal the repo root. Anchor on git's own toplevel so the query works from any
 subdirectory:
 
@@ -43,7 +43,7 @@ process.stdin.on("data",d=>s+=d).on("end",()=>{
 ```
 
 The prefix match matters: in a monorepo `gitRoot` can be a *nested* root
-(`.../pr-222/sdk`), so an equality test alone reports "nothing" while three
+(`.../pr-222/service`), so an equality test alone reports "nothing" while three
 servers are up.
 
 ## What is on port N, and is N free?

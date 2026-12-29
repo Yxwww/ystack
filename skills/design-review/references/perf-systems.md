@@ -2,7 +2,9 @@
 name: perf-systems
 description: >
   Deep systems-performance review pass for a diff. Grades memory, data layout, CPU, GPU and
-  IO/sync cost against the hot-path cost model in AGENTS.md, one axis per parallel sub-agent.
+  IO/sync cost against the repo's `CODING_STYLE.md` / `AGENTS.md` Performance section and,
+  if present in this environment, `~/.pi/agent/CLAUDE.md` (`Programming Style`), one axis per
+  parallel sub-agent.
   Gates on a hot/cold triage first, so cold-path setup code gets no findings. Every finding
   must name the per-frame path it runs on and state whether its cost is measured, estimated
   or unverified. Use when a change touches per-frame, per-entity or per-element code, or when
@@ -14,9 +16,16 @@ description: >
 Five axes over the diff between `HEAD` and a fixed point. Each axis runs as a parallel
 sub-agent with a fresh context, so one axis's findings cannot anchor another's.
 
-The cost model is **`AGENTS.md`** (Hot path vs. cold path, Memory, CPU, GPU). It is the
-authority. Where this file and `AGENTS.md` disagree, `AGENTS.md` wins; where the repo's own
-`STYLE.md`/`PERFORMANCE.md` documents a rule, the repo wins over this file.
+The cost model is **repo-first**. The reviewed repo's own `CODING_STYLE.md`, `STYLE.md`,
+`PERFORMANCE.md`, or the Performance section of its `AGENTS.md`, is the authority when it
+states a rule. Otherwise the authority is the global `~/.pi/agent/CLAUDE.md`
+**`Programming Style`** section (Hot path vs. cold path, Memory and CPU, GPU) **if present
+in this environment**. This file is last. Where the repo's own docs state a rule, the repo
+wins over this file. If neither a repo standard nor a local style doc is available, do not
+drop everything under "no rule, no finding": ask the caller which standard applies, or
+state the systems cost model from this file explicitly as the rule invoked. Cite only a
+section that exists in the file you checked — **never cite a section such as
+`AGENTS.md > Memory/CPU/GPU` unless that exact section is present in that file.**
 
 ## The evidence model — read before writing any finding
 
@@ -26,7 +35,7 @@ A finding without all three parts is not a finding. Drop it.
 |---|---|
 | **Hot-path claim** | Name the per-frame / per-entity / per-element path this code runs on. A caller, a loop, a callback, a tick. "It's called a lot" is not a path. |
 | **Measurement status** | `measured` (profiler, counter, benchmark), `estimated` (countable from the code: N allocs/frame, K draw calls), or `unverified` (a hypothesis — say what would confirm it). |
-| **Rule invoked** | Cite the section, e.g. `AGENTS.md > Memory: no allocations in hot paths`. No rule, no finding. |
+| **Rule invoked** | Cite the file and a section that exists there, e.g. `<repo>/CODING_STYLE.md > <section>`, `~/.pi/agent/CLAUDE.md > Programming Style > Memory and CPU` (if present), or this file's cost model stated explicitly. If neither a repo cost-model doc nor a local style doc exists, cite `perf-systems.md > <axis> checklist` directly. No rule, no finding. |
 
 Prefer **directional and countable** over timing: allocations per frame, draw calls added,
 bytes copied, indirections per element. Countable claims survive refactoring; guessed
@@ -86,7 +95,7 @@ access to this file. Each returns findings only, no fixes and no files edited.
 - Resizes that drop a buffer instead of growing it.
 - Brief: "Report allocation and ownership findings. For each: `file:line`, the hot path it
   runs on, allocation count per frame/entity/element if countable, the fix, and the
-  `AGENTS.md` rule. Under 300 words."
+  cost-model rule. Under 300 words."
 
 **2. Layout**
 
@@ -183,6 +192,6 @@ has stopped being a perf review.
 - **Never flag cold-path cost.** Init, setup, teardown, and migrations may be clear over fast.
 - **Reject clarity-for-nothing trades.** If the gain is unmeasurable and the code gets
   harder, report it as `considered and declined`, not as a finding.
-- **The repo's cost model beats yours.** Read `AGENTS.md` first; a CRUD handler is not a frame loop.
+- **The repo's cost model beats yours.** Read the repo's `CODING_STYLE.md` / `STYLE.md` / `PERFORMANCE.md` / `AGENTS.md` Performance section, then `~/.pi/agent/CLAUDE.md` `Programming Style` if present, first; a CRUD handler is not a frame loop. If neither a repo cost-model doc nor a local style doc exists, cite `perf-systems.md > <axis> checklist` directly.
 - **No invented measurements.** `unverified` is honest; a fabricated millisecond figure is not.
 - **Declining is a valid result.** A clean diff gets `no findings` plus the paths checked.
