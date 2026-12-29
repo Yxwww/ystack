@@ -75,7 +75,7 @@ Add the directory to `.gitignore` only if the repo already ignores review notes;
 
 Issue all sub-agent calls together, in the foreground, and aggregate what comes back. Paste each axis's material into its brief — a sub-agent has no other access to it.
 
-**Model split (Phase 6 Round 1):** Keep the strong review model (e.g. Neon) strictly for **Architecture**, **Spec**, and **final synthesis** (plus **Local optimization** only when the diff touches a hot path). Explicitly run mechanical **OpenSpec**, **Docs**, and **cold-path Local optimization** subagents on the standard model (`litellm/mappedin/standard`).
+**Model split (Phase 6 Round 1):** Keep the strong review model (e.g. Neon) strictly for **Architecture**, **Spec**, and **final synthesis** (plus **Local optimization** only when the diff touches a hot path). Explicitly run mechanical **OpenSpec**, **Docs**, and **cold-path Local optimization** subagents on the cheaper/standard worker model.
 
 **Each axis writes its own file**, so a finding cannot be softened or dropped in transit. Put this line in every brief:
 
@@ -97,15 +97,15 @@ This is the **opening question** of the Spec and Architecture axes, before line-
 
 - Challenge whether new abstractions, options, or spec files should exist at all, or be folded into an existing home or an existing scenario test.
 - Prefer extending existing scenario tests (and adding visual assertions there) over adding duplicate spec files.
-- Require visual baselines on SDK or visible-UI changes.
-- Flag unproved RED tests (never seen failing without the fix) and mocked SDK returns.
+- Require visual baselines on rendering/library or visible-UI changes.
+- Flag unproved RED tests (never seen failing without the fix) and mocked dependency returns.
 - Reject flake papering: raising timeouts, budgets, or retries instead of fixing the root cause.
 
 ### Spec
 
 Brief includes the diff command, the untracked-file list, commit list, and the spec text or path.
 
-> Open with **Premise, Scope & Test Economy**: is this needed, and what existing code or test can absorb it? Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep), including new abstractions, options, or spec files that should fold into an existing home or existing scenario test; (c) requirements that look implemented but where the implementation looks wrong; (d) unproved RED tests or mocked SDK returns; (e) flake papering via timeout/budget raises. SDK/UI changes with no visual baseline are a finding. Quote the spec line for each. Under 400 words.
+> Open with **Premise, Scope & Test Economy**: is this needed, and what existing code or test can absorb it? Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep), including new abstractions, options, or spec files that should fold into an existing home or existing scenario test; (c) requirements that look implemented but where the implementation looks wrong; (d) unproved RED tests or mocked dependency returns; (e) flake papering via timeout/budget raises. Rendering/library or visible-UI changes with no visual baseline are a finding. Quote the spec line for each. Under 400 words.
 
 No spec → skip this axis and say so. Do not manufacture requirements.
 
@@ -146,9 +146,9 @@ Never write `cd <probe> && git clean`.
 
 ### Architecture
 
-Brief: "Run the `design-review` skill (`~/.agents/skills/design-review/SKILL.md`) in diff mode, architecture lens, against `<fixed-point>`. You are the reviewer; do not spawn another. Read its Questions and Verify sections first. Open with **Premise, Scope & Test Economy**: is each unit needed, what existing code or test can absorb it, and what can be deleted? Challenge new abstractions, options, and spec files that should fold into an existing home or scenario test; require visual baselines on SDK/UI changes; flag unproved RED tests, mocked SDK returns, and flake papering via timeout/budget raises. Lead your report with **`API: NONE`** or a prominent **`API CHANGES`** table auditing every public surface against both `<fixed-point>` and the latest release tag — in App Framework, check all 8 surfaces: `src/public/*` exports, plugin `zod` config keys/defaults, `services.get(...)` methods, `defineExtensionPoint`, layout/block slots, URL routes & query params, `data-mi-element` CSS hooks, and `docs/features/*.md`. Flag any unapproved Tier A API change (breaking, default, route/query-param, or new plugin/service/extension-point/slot contract) as **Critical:** (blocks merge)." It asks whether each new unit, test included, belongs in an existing home — a loop to fold into, a better layer, an existing test to extend — and whether the change follows the repo's documented standards. Read-only in the reviewed checkout except its own report file; mutate only in the [probe worktree](#probe-worktree).
+Brief: "Run the `design-review` skill (`~/.agents/skills/design-review/SKILL.md`) in diff mode, architecture lens, against `<fixed-point>`. You are the reviewer; do not spawn another. Read its Questions and Verify sections first. Open with **Premise, Scope & Test Economy**: is each unit needed, what existing code or test can absorb it, and what can be deleted? Challenge new abstractions, options, and spec files that should fold into an existing home or scenario test; require visual baselines on rendering/library or visible-UI changes; flag unproved RED tests, mocked dependency returns, and flake papering via timeout/budget raises. Lead your report with **`API: NONE`** or a prominent **`API CHANGES`** table auditing every public surface defined by the repo's `AGENTS.md` or repo dev skill against `<fixed-point>` and the latest release tag, flagging unapproved Tier A breaking/default/route/contract changes as **Critical:** (blocks merge)." It asks whether each new unit, test included, belongs in an existing home — a loop to fold into, a better layer, an existing test to extend — and whether the change follows the repo's documented standards. Read-only in the reviewed checkout except its own report file; mutate only in the [probe worktree](#probe-worktree).
 
-**Oracle & diff hygiene** (same brief): verify every parity, API, or runtime claim against the oracle's source (`file:line`, e.g. Apollo or the SDK checkout) or a live run — never trust a generated summary or PR description. Run `git diff --name-status` and flag out-of-scope edits, stale or redundant PNGs, incidental lockfile churn, and silent default or behaviour changes.
+**Oracle & diff hygiene** (same brief): verify every parity, API, or runtime claim against the upstream oracle's source (`file:line`) or a live run — never trust a generated summary or PR description. Run `git diff --name-status` and flag out-of-scope edits, stale or redundant PNGs, incidental lockfile churn, and silent default or behaviour changes.
 
 ### Local optimization
 
@@ -176,12 +176,12 @@ Runs only when §2 found OpenSpec paths. Brief includes each `<root>` and change
 
 ### Docs
 
-Runs only when §2 found Markdown docs outside `openspec/`, `.scratch/`, and `pr-review/`. Brief includes the doc paths, the diff command and fixed point, and the repo's doc rules (from `AGENTS.md` / `CLAUDE.md` / doc checks such as `scripts/check-feature-docs.*`).
+Runs only when §2 found Markdown docs outside `openspec/`, `.scratch/`, and `pr-review/`. Brief includes the doc paths, the diff command and fixed point, and the repo's doc rules (from `AGENTS.md` / `CLAUDE.md` / repo doc-lint scripts).
 
 > Audit the touched docs for audience fit, bloat, and truth against the diff:
 >
-> 1. **Audience & context budget.** Identify who consumes each doc (e.g. consumer/agent-ingested reference like `docs/features/*.md`, contributor guide, `AGENTS.md`, `ARCHITECTURE.md`) and apply the repo's documented rules. Flag internal implementation essays, PR archaeology, test-file inventories, or unexported internal hooks/paths leaking into consumer or agent-context docs.
-> 2. **Bloat & duplication.** Flag prose that repeats another doc (link in one line instead), restates values derivable from types/code, pads what a table or snippet says in a fraction of the lines, or edits conflict-hotspot status docs (e.g. `docs/PROJECT_PLAN.md`) on feature PRs.
+> 1. **Audience & context budget.** Identify who consumes each doc (e.g. consumer/agent-ingested reference docs, contributor guide, `AGENTS.md`, `ARCHITECTURE.md`) and apply the repo's documented rules. Flag internal implementation essays, PR archaeology, test-file inventories, or unexported internal hooks/paths leaking into consumer or agent-context docs.
+> 2. **Bloat & duplication.** Flag prose that repeats another doc (link in one line instead), restates values derivable from types/code, pads what a table or snippet says in a fraction of the lines, or edits conflict-hotspot status docs (e.g. a project plan doc) on feature PRs.
 > 3. **Truth against the diff.** Every symbol, config key, default, path, and behaviour claimed in the touched docs must match the diff; flag wrong/stale claims or public API/config changes left undocumented.
 >
 > Name concrete cuts (`file:line` and what to delete or collapse). Read-only; your report is the only permitted write. Under 400 words.

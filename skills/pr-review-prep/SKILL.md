@@ -53,20 +53,20 @@ Run these together before writing anything:
 4. **Read the diff and its architectural neighbourhood:** read the changed production,
    test, and doc files plus their callers, owned state, and boundary interfaces in the
    checkout so every claim is code-verified. When the PR calls or references an upstream
-   SDK, package, or reference app, read its **source repo** (e.g.
-   `~/git/mappedin/team/repos/sdk`) rather than digging into compiled `node_modules/` or
-   `dist/` builds.
+   dependency, package, or reference app, read its **source repo** (path named in the
+   repo's `AGENTS.md` or repo dev skill) rather than digging into compiled `node_modules/`
+   or `dist/` builds.
 5. **Start & verify a persistent preview for the target venue/demo** *(whenever a local
    checkout exists and the repo has a runnable web/UI app)*:
    - **Identify the target venue/demo** from the PR body, evidence notes, or active
-     project scope (e.g. the flagship venue like Centro Colombo, an airport/stadium
-     venue, or a specific demo fixture — never silently fall back to an unconfigured
-     default when the PR targets a specific venue).
+     project scope per the repo's `AGENTS.md` or repo dev skill (e.g. the project's
+     canonical demo venue or a specific demo fixture — never silently fall back to an
+     unconfigured default when the PR targets a specific one).
    - **Wire gitignored local dev config/auth & repro overrides:** check whether the
-     worktree already has the local config/auth file the app needs (e.g.
-     `public/MappedinConfig.js`, `.env.local`). If missing, copy the matching
-     gitignored config from a sibling or reference workspace (e.g. the flagship
-     workspace), and if reproducing or verifying the PR requires minimal test
+     worktree already has the local config/auth file the app needs (path and format
+     named in the repo's `AGENTS.md` or repo dev skill, e.g. a gitignored dev config or
+     `.env.local`). If missing, copy the matching gitignored config from a sibling or
+     reference workspace, and if reproducing or verifying the PR requires minimal test
      overrides that aren't on `master` yet (e.g. a few locale override strings the
      PR's evidence harness used), add them in that gitignored dev config so the
      change is actually visible live. Verify with `git check-ignore` and
@@ -82,8 +82,9 @@ Run these together before writing anything:
      Rex is unavailable.)
    - **Verify it actually works & capture a 2-step click-path before reporting:**
      1. Confirm the server responds `200 OK` on the LAN IP (`http://<lan-ip>:<port>/`)
-        and that any local config script (e.g. `/MappedinConfig.js`) returns its real
-        content type (`text/javascript`, not an SPA HTML fallback).
+        and that any local config script (e.g. the app's injected runtime config
+        endpoint) returns its real content type (`text/javascript`, not an SPA HTML
+        fallback).
      2. Run a quick headless smoke load against the target URL (including the PR's
         relevant route/query params, e.g. `#/?lang=pt`) with `agent-browser` (one
         session, closed cleanly afterward) to confirm the target venue actually loads
@@ -102,16 +103,14 @@ Check all eight before writing the brief so red flags surface on turn 1:
 
 1. **Public API changes & defaults (always highlight)** — Audit every **added,
    updated, or removed** public API surface against **both `baseRefName` and the
-   latest published release tag** (`git tag --sort=-creatordate | head -n 1`). In
-   App Framework, explicitly check all **8 surfaces**: `src/public/*` & `src/index.ts`
-   exports, plugin `zod` config keys/defaults, `services.get(...)` methods,
-   `defineExtensionPoint`, layout/block slots, URL routes & query params,
-   `data-mi-element` CSS hooks, and `docs/features/*.md` consumer contracts. Flag
-   options inferable from runtime/domain data with zero config, overlapping/duplicate
-   option names, silent default changes affecting existing consumers, unapproved
-   **Tier A** API changes (breaking, default, route/query-param, or new plugin /
-   service / extension-point / slot contract), and any API change that isn't clearly
-   warranted.
+   latest published release tag** (`git tag --sort=-creatordate | head -n 1`). The
+   repo's `AGENTS.md` or repo dev skill defines which public surfaces to audit
+   (exports, config keys/defaults, service methods, extension points, slots, URL
+   routes & query params, CSS/DOM hooks, and consumer doc contracts) and what counts
+   as a **Tier A** change. Flag options inferable from runtime/domain data with zero
+   config, overlapping/duplicate option names, silent default changes affecting
+   existing consumers, unapproved **Tier A** API changes, and any API change that
+   isn't clearly warranted.
 2. **State & caching lifetime** — Flag module-level mutable stores, singletons, or
    `Map`/`WeakMap` caches that outlive an app/instance when an owning instance service
    exists.
@@ -119,14 +118,15 @@ Check all eight before writing the brief so red flags surface on turn 1:
    flag circular imports, extension points used merely to pass a callback, or feature
    logic leaked into shared core modules. When a PR introduces a new URL contract,
    browser-API write (e.g. `history.replaceState`), or edge-case fallback, check
-   whether the reference app / sibling repos (e.g. Apollo) actually support or need
-   that behaviour before locking in a workaround.
-4. **Primitives & SDK contracts over workarounds** — Flag hand-rolled hacks when platform
-   primitives (`Intl`, standard CSS/DOM) or existing repo helpers/components already solve
-   it. Whenever the PR adds or edits SDK calls, verify them against the **SDK source repo**
-   (never `node_modules/`) and flag global wipes (`*All`), destroy-and-recreate where an
-   in-place update/move API exists, `@internal` access, unverified reset/stale-handle
-   semantics, or mock-only tests of SDK contracts.
+   whether the reference app / sibling repos named in the repo's `AGENTS.md` or repo dev
+   skill actually support or need that behaviour before locking in a workaround.
+4. **Primitives & dependency contracts over workarounds** — Flag hand-rolled hacks when
+   platform primitives (`Intl`, standard CSS/DOM) or existing repo helpers/components
+   already solve it. Whenever the PR adds or edits dependency/library calls, verify them
+   against the **dependency's source repo** (path named in the repo's `AGENTS.md` or repo
+   dev skill; never `node_modules/`) and flag global wipes, destroy-and-recreate where an
+   in-place update/move API exists, internal API reliance, unverified reset/stale-handle
+   semantics, or mock-only tests of dependency contracts.
 5. **Stacking, slicing & open-PR collisions** — If `baseRefName` is not the default
    branch, state **why** it is stacked (real runtime code dependency at `file:line` vs
    incidental conflict) and whether it can be unstacked. Flag PRs sliced too finely
@@ -188,7 +188,7 @@ mention as a clickable Markdown link with its full URL.
 
 ### 2. Interesting choices & things worth a closer look
 - **Questions / trade-offs:** 1–3 curious, honest questions about the design, naming, ownership, or stacking — the judgment calls only you can make.
-- **Spotted along the way:** Concrete quirks, bugs, SDK API mismatches (flagging any `*All`, destroy-and-recreate, `@internal`, or mock-only SDK checks when touching SDK calls), or polish nits with `file:line` (or "Looked clean across all 8 checks").
+- **Spotted along the way:** Concrete quirks, bugs, dependency/library API mismatches (flagging any global wipes, destroy-and-recreate, internal API reliance, or mock-only dependency checks when touching library calls), or polish nits with `file:line` (or "Looked clean across all 8 checks").
 
 ### 3. API changes & anything external *(always highlight)*
 - If **any** public API changed (export, service method, config key, option/type field, extension point, event, or default), put a crisp, scannable callout or table right here:
